@@ -45,7 +45,7 @@ public sealed class ProcessamentoBranchTests
         var novoUntil = Agora.AddMinutes(5);
         proc.RenovarLease("worker-a", Agora, novoUntil);
 
-        Assert.Equal(novoUntil, proc.LeaseUntil);
+        Assert.Equal(novoUntil, proc.ValidoAte);
     }
 
     [Fact]

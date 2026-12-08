@@ -50,7 +50,7 @@ public sealed class ProcessamentoTests
 
         Assert.True(proc.TentarClaimLease("worker-a", Agora, until));
         Assert.False(proc.TentarClaimLease("worker-b", Agora, until));
-        Assert.Equal("worker-a", proc.LeaseOwner);
+        Assert.Equal("worker-a", proc.DonoDoLease);
     }
 
     [Fact]
@@ -61,7 +61,7 @@ public sealed class ProcessamentoTests
 
         var depois = Agora.AddMinutes(2);
         Assert.True(proc.TentarClaimLease("worker-b", depois, depois.AddMinutes(1)));
-        Assert.Equal("worker-b", proc.LeaseOwner);
+        Assert.Equal("worker-b", proc.DonoDoLease);
     }
 
     [Fact]
@@ -89,7 +89,7 @@ public sealed class ProcessamentoTests
         Assert.Equal(StatusProcessamento.Sucesso, proc.Status);
         Assert.Equal(2, proc.FramesConfirmados);
         Assert.True(proc.IniciadoPublicado);
-        Assert.Null(proc.LeaseOwner);
+        Assert.Null(proc.DonoDoLease);
         Assert.True(proc.EstaTerminal());
     }
 
@@ -133,7 +133,7 @@ public sealed class ProcessamentoTests
 
         Assert.Equal(StatusProcessamento.Falha, proc.Status);
         Assert.Equal("ffmpeg falhou", proc.MotivoFalha);
-        Assert.Null(proc.LeaseOwner);
+        Assert.Null(proc.DonoDoLease);
     }
 
     [Fact]

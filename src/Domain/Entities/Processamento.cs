@@ -20,9 +20,9 @@ public sealed class Processamento
 
     public int Tentativas { get; private set; }
 
-    public string? LeaseOwner { get; private set; }
+    public string? DonoDoLease { get; private set; }
 
-    public DateTimeOffset? LeaseUntil { get; private set; }
+    public DateTimeOffset? ValidoAte { get; private set; }
 
     public string? MotivoFalha { get; private set; }
 
@@ -61,8 +61,8 @@ public sealed class Processamento
             TotalFramesEstimado = null,
             UltimoFrameConfirmado = NenhumFrameConfirmado,
             Tentativas = 0,
-            LeaseOwner = null,
-            LeaseUntil = null,
+            DonoDoLease = null,
+            ValidoAte = null,
             MotivoFalha = null,
             IniciadoPublicado = false,
             CriadoEm = agora,
@@ -78,13 +78,13 @@ public sealed class Processamento
             or StatusProcessamento.Cancelado;
 
     public bool LeaseAtivo(DateTimeOffset agora) =>
-        LeaseOwner is not null
-        && LeaseUntil is not null
-        && LeaseUntil > agora;
+        DonoDoLease is not null
+        && ValidoAte is not null
+        && ValidoAte > agora;
 
-    public bool PodeClaimLease(string owner, DateTimeOffset agora)
+    public bool PodeClaimLease(string dono, DateTimeOffset agora)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(owner);
+        ArgumentException.ThrowIfNullOrWhiteSpace(dono);
 
         if (EstaTerminal())
         {
@@ -101,33 +101,33 @@ public sealed class Processamento
             return true;
         }
 
-        return string.Equals(LeaseOwner, owner, StringComparison.Ordinal);
+        return string.Equals(DonoDoLease, dono, StringComparison.Ordinal);
     }
 
-    public bool TentarClaimLease(string owner, DateTimeOffset agora, DateTimeOffset until)
+    public bool TentarClaimLease(string dono, DateTimeOffset agora, DateTimeOffset validoAte)
     {
-        if (!PodeClaimLease(owner, agora))
+        if (!PodeClaimLease(dono, agora))
         {
             return false;
         }
 
-        if (until <= agora)
+        if (validoAte <= agora)
         {
-            throw new ArgumentException("LeaseUntil deve ser posterior a agora.", nameof(until));
+            throw new ArgumentException("ValidoAte deve ser posterior a agora.", nameof(validoAte));
         }
 
-        LeaseOwner = owner;
-        LeaseUntil = until;
+        DonoDoLease = dono;
+        ValidoAte = validoAte;
         AtualizadoEm = agora;
         return true;
     }
 
-    public void RenovarLease(string owner, DateTimeOffset agora, DateTimeOffset until)
+    public void RenovarLease(string dono, DateTimeOffset agora, DateTimeOffset validoAte)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(owner);
+        ArgumentException.ThrowIfNullOrWhiteSpace(dono);
         EnsureNaoTerminal();
 
-        if (!string.Equals(LeaseOwner, owner, StringComparison.Ordinal))
+        if (!string.Equals(DonoDoLease, dono, StringComparison.Ordinal))
         {
             throw new BusinessRuleException("Lease pertence a outro worker.");
         }
@@ -137,19 +137,19 @@ public sealed class Processamento
             throw new BusinessRuleException("Lease expirado.");
         }
 
-        if (until <= agora)
+        if (validoAte <= agora)
         {
-            throw new ArgumentException("LeaseUntil deve ser posterior a agora.", nameof(until));
+            throw new ArgumentException("ValidoAte deve ser posterior a agora.", nameof(validoAte));
         }
 
-        LeaseUntil = until;
+        ValidoAte = validoAte;
         AtualizadoEm = agora;
     }
 
     public void LiberarLease(DateTimeOffset agora)
     {
-        LeaseOwner = null;
-        LeaseUntil = null;
+        DonoDoLease = null;
+        ValidoAte = null;
         AtualizadoEm = agora;
     }
 

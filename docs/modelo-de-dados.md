@@ -16,14 +16,14 @@ Controle do ciclo de extração por `videoId` (exclusão via lease).
 | `TotalFramesEstimado` | `int` null | preenchido após inspeção da fonte |
 | `UltimoFrameConfirmado` | `int` | `-1` = nenhum; senão índice 0-based do último frame no frio |
 | `Tentativas` | `int` | contagem de tentativas / reclaim |
-| `LeaseOwner` | `text` null | id do worker dono do lease |
-| `LeaseUntil` | `timestamptz` null | expiração do lease |
+| `DonoDoLease` | `text` null | id estável do worker que segura o lease (ex. `{podName}:{instanceId}`) |
+| `ValidoAte` | `timestamptz` null | expiração do lease; heartbeat renova |
 | `MotivoFalha` | `text` null | falha de domínio |
-| `IniciadoPublicado` | `boolean` | `iniciado` só após ≥ 1 frame no frio |
+| `IniciadoPublicado` | `boolean` | evita enfileirar segundo `iniciado` no outbox após reclaim |
 | `CriadoEm` | `timestamptz` | UTC |
 | `AtualizadoEm` | `timestamptz` | UTC |
 
-Índices: `Status`; `(LeaseOwner, LeaseUntil)` para reclaim.
+Índices: `Status`; `(DonoDoLease, ValidoAte)` para reclaim.
 
 Chaves de object storage **não** são colunas: derivadas de `VideoId`.
 
