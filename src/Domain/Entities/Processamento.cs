@@ -8,6 +8,8 @@ public sealed class Processamento
 {
     public const int NenhumFrameProcessado = -1;
 
+    public const int FramesPorAmostra = 30;
+
     public Guid VideoId { get; private set; }
 
     public Guid UserId { get; private set; }
@@ -35,7 +37,7 @@ public sealed class Processamento
     public int ProximoFrameFonte =>
         UltimoFrameProcessado < 0
             ? 0
-            : UltimoFrameProcessado + AmostragemFrames.FramesFontePorFrameExtraido;
+            : UltimoFrameProcessado + FramesPorAmostra;
 
     public bool ExtracaoCompleta =>
         UltimoFrameProcessado >= 0 && ProximoFrameFonte >= TotalFrames;

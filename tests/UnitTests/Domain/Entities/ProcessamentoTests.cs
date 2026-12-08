@@ -20,6 +20,7 @@ public sealed class ProcessamentoTests
         Assert.Equal(userId, proc.UserId);
         Assert.Equal(StatusProcessamento.Enfileirado, proc.Status);
         Assert.Equal(1000, proc.TotalFrames);
+        Assert.Equal(30, Processamento.FramesPorAmostra);
         Assert.Equal(Processamento.NenhumFrameProcessado, proc.UltimoFrameProcessado);
         Assert.Equal(0, proc.ProximoFrameFonte);
         Assert.Equal(0, proc.ProgressoPercentual);
