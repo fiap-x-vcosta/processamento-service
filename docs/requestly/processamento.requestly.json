@@ -114,7 +114,7 @@
       "data": {
         "type": "http",
         "request": {
-          "url": "{{processamentoBaseUrl}}/system/processamento/videos/{{videoId}}/zip?userId={{userId}}",
+          "url": "{{processamentoBaseUrl}}/system/processamento/videos/{{videoId}}/zip",
           "method": "GET",
           "headers": [
             {
@@ -125,7 +125,15 @@
               "description": ""
             }
           ],
-          "queryParams": [],
+          "queryParams": [
+            {
+              "id": 1,
+              "key": "userId",
+              "value": "{{userId}}",
+              "isEnabled": true,
+              "description": ""
+            }
+          ],
           "pathVariables": [],
           "body": {
             "contentType": "none"

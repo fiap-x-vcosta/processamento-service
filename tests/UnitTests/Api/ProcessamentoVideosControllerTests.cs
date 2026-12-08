@@ -48,6 +48,16 @@ public sealed class ProcessamentoVideosControllerTests
     }
 
     [Fact]
+    public async Task ObterZip_UserIdVazio_BadRequest()
+    {
+        var mediator = new Mock<IMediator>(MockBehavior.Strict);
+        var controller = new ProcessamentoVideosController(mediator.Object);
+        var result = await controller.ObterZip(Guid.NewGuid(), Guid.Empty, CancellationToken.None);
+
+        Assert.IsType<BadRequestObjectResult>(result);
+    }
+
+    [Fact]
     public async Task Cancelamento_Accepted()
     {
         var videoId = Guid.NewGuid();
