@@ -4,16 +4,16 @@ public static class AmostragemFrames
 {
     public const int FramesFontePorFrameExtraido = 30;
 
-    public static int EstimarTotalFrames(int totalFramesFonte)
+    public static int EstimarTotalFrames(int totalFrames)
     {
-        ArgumentOutOfRangeException.ThrowIfNegative(totalFramesFonte);
+        ArgumentOutOfRangeException.ThrowIfNegative(totalFrames);
 
-        if (totalFramesFonte == 0)
+        if (totalFrames == 0)
         {
             return 0;
         }
 
-        return (totalFramesFonte + FramesFontePorFrameExtraido - 1) / FramesFontePorFrameExtraido;
+        return (totalFrames + FramesFontePorFrameExtraido - 1) / FramesFontePorFrameExtraido;
     }
 
     public static int IndiceFonteParaAmostra(int indiceAmostra)

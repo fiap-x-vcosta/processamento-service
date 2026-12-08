@@ -6,14 +6,14 @@ Thumbs de catálogo **não** moram aqui — só em `upload` ([ADR 001](https://g
 
 ## Processamento
 
-Controle do ciclo de extração por `videoId` (exclusão via lease). **Sem triagem e sem ffprobe neste serviço:** `TotalFramesFonte` chega no handoff (`upload-video-atualizado` persistência/sucesso); o worker só extrai, faz checkpoint e publica status.
+Controle do ciclo de extração por `videoId` (exclusão via lease). **Sem triagem e sem ffprobe neste serviço:** `TotalFrames` chega no handoff (`upload-video-atualizado` persistência/sucesso); o worker só extrai, faz checkpoint e publica status.
 
 | Coluna | Tipo | Regras |
 |--------|------|--------|
 | `VideoId` | `uuid` | PK; mesmo id do vídeo em `upload` |
 | `UserId` | `uuid` | dono |
 | `Status` | `smallint` | enum numérico `StatusProcessamento` |
-| `TotalFramesFonte` | `int` | replicado do upload (frames da fonte); obrigatório na criação |
+| `TotalFrames` | `int` | replicado do upload (frames da fonte); obrigatório na criação |
 | `UltimoFrameProcessado` | `int` | `-1` = nenhum; senão índice **0-based na fonte** do último frame gravado no frio (`0`, `30`, `60`, …) |
 | `Tentativas` | `int` | contagem de tentativas / reclaim |
 | `DonoDoLease` | `text` null | id da instância do worker (ex. `{podName}:{instanceId}`) |
@@ -26,7 +26,7 @@ Controle do ciclo de extração por `videoId` (exclusão via lease). **Sem triag
 
 `Status = Processando` = ciclo já iniciou (1º frame no frio + outbox `iniciado` na mesma transação). `Enfileirado` = ainda sem `iniciado`.
 
-Progresso (API): a partir de `UltimoFrameProcessado` e `TotalFramesFonte` (ex. proporção na linha do tempo da fonte). Amostragem RF22 só define **quais** índices extrair; não há “estimativa” local.
+Progresso (API): a partir de `UltimoFrameProcessado` e `TotalFrames` (ex. proporção na linha do tempo da fonte). Amostragem RF22 só define **quais** índices extrair; não há “estimativa” local.
 
 Chaves de object storage **não** são colunas: derivadas de `VideoId` + índice na fonte.
 
@@ -50,10 +50,10 @@ Frames removidos ao concluir o ciclo (RF19); zip permanece 7 dias após sucesso 
 
 ### Amostragem, checkpoint e lease
 
-- **Amostragem (RF22):** passo fixo **30** frames na fonte (`0`, `30`, `60`, … até cobrir `TotalFramesFonte`). Não é env; não é triagem.
+- **Amostragem (RF22):** passo fixo **30** frames na fonte (`0`, `30`, `60`, … até cobrir `TotalFrames`). Não é env; não é triagem.
 - **Checkpoint:** com que frequência o worker **commita** no Postgres após puts no frio — `Checkpoint__EveryNFrames` (default `1`). Independente do passo RF22.
 - **Claim atômico (Parte 3 — obrigatório):** `UPDATE … WHERE` lease livre/expirado (ou `SELECT FOR UPDATE`) para dois pods não claimarem o mesmo `Enfileirado`. Lock/atualização atômica; o método de domínio sozinho não serializa processos.
-- **Handoff:** contrato do evento precisará carregar `totalFramesFonte` (e `signedReadUrl` já existente) — ajuste de catálogo/`upload` nas partes seguintes.
+- **Handoff:** contrato do evento precisará carregar `totalFrames` (e `signedReadUrl` já existente) — ajuste de catálogo/`upload` nas partes seguintes.
 
 ## Outbox
 

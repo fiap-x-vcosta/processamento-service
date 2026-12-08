@@ -14,7 +14,7 @@ public sealed class Processamento
 
     public StatusProcessamento Status { get; private set; }
 
-    public int TotalFramesFonte { get; private set; }
+    public int TotalFrames { get; private set; }
 
     public int UltimoFrameProcessado { get; private set; }
 
@@ -38,19 +38,19 @@ public sealed class Processamento
             : UltimoFrameProcessado + AmostragemFrames.FramesFontePorFrameExtraido;
 
     public bool ExtracaoCompleta =>
-        UltimoFrameProcessado >= 0 && ProximoFrameFonte >= TotalFramesFonte;
+        UltimoFrameProcessado >= 0 && ProximoFrameFonte >= TotalFrames;
 
     public int ProgressoPercentual
     {
         get
         {
-            if (TotalFramesFonte <= 0 || UltimoFrameProcessado < 0)
+            if (TotalFrames <= 0 || UltimoFrameProcessado < 0)
             {
                 return 0;
             }
 
             var feito = UltimoFrameProcessado + 1;
-            var pct = feito * 100L / TotalFramesFonte;
+            var pct = feito * 100L / TotalFrames;
             return pct >= 100 || ExtracaoCompleta ? 100 : (int)pct;
         }
     }
@@ -62,7 +62,7 @@ public sealed class Processamento
     public static Processamento Criar(
         Guid videoId,
         Guid userId,
-        int totalFramesFonte,
+        int totalFrames,
         DateTimeOffset agora)
     {
         if (videoId == Guid.Empty)
@@ -75,14 +75,14 @@ public sealed class Processamento
             throw new ArgumentException("UserId inválido.", nameof(userId));
         }
 
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(totalFramesFonte);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(totalFrames);
 
         return new Processamento
         {
             VideoId = videoId,
             UserId = userId,
             Status = StatusProcessamento.Enfileirado,
-            TotalFramesFonte = totalFramesFonte,
+            TotalFrames = totalFrames,
             UltimoFrameProcessado = NenhumFrameProcessado,
             Tentativas = 0,
             DonoDoLease = null,
@@ -181,10 +181,10 @@ public sealed class Processamento
         ArgumentOutOfRangeException.ThrowIfNegative(indiceFonte);
         EnsureNaoTerminal();
 
-        if (indiceFonte >= TotalFramesFonte)
+        if (indiceFonte >= TotalFrames)
         {
             throw new BusinessRuleException(
-                $"Índice {indiceFonte} fora de TotalFramesFonte ({TotalFramesFonte}).");
+                $"Índice {indiceFonte} fora de TotalFrames ({TotalFrames}).");
         }
 
         var esperado = ProximoFrameFonte;

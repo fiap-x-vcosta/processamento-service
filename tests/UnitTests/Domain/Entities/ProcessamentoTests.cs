@@ -14,12 +14,12 @@ public sealed class ProcessamentoTests
         var videoId = Guid.NewGuid();
         var userId = Guid.NewGuid();
 
-        var proc = Processamento.Criar(videoId, userId, totalFramesFonte: 1000, Agora);
+        var proc = Processamento.Criar(videoId, userId, totalFrames: 1000, Agora);
 
         Assert.Equal(videoId, proc.VideoId);
         Assert.Equal(userId, proc.UserId);
         Assert.Equal(StatusProcessamento.Enfileirado, proc.Status);
-        Assert.Equal(1000, proc.TotalFramesFonte);
+        Assert.Equal(1000, proc.TotalFrames);
         Assert.Equal(Processamento.NenhumFrameProcessado, proc.UltimoFrameProcessado);
         Assert.Equal(0, proc.ProximoFrameFonte);
         Assert.Equal(0, proc.ProgressoPercentual);
@@ -66,7 +66,7 @@ public sealed class ProcessamentoTests
     [Fact]
     public void FluxoFeliz_AmostragemNaFonte_E_Progresso()
     {
-        var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), totalFramesFonte: 100, Agora);
+        var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), totalFrames: 100, Agora);
         proc.TentarClaimLease("worker-a", Agora, Agora.AddMinutes(1));
 
         proc.ConfirmarFrameFonte(0, Agora);
