@@ -10,18 +10,19 @@ public sealed class GcsObjectStorage : IObjectStorage
 {
     private readonly StorageClient _client;
     private readonly UrlSigner? _urlSigner;
-    private readonly bool _emulator;
+    private readonly string? _emulatorHost;
 
     public GcsObjectStorage(IOptions<StorageOptions> options)
     {
-        var emulatorHost = options.Value.EmulatorHost;
-        _emulator = !string.IsNullOrWhiteSpace(emulatorHost);
-        if (_emulator)
+        _emulatorHost = string.IsNullOrWhiteSpace(options.Value.EmulatorHost)
+            ? null
+            : options.Value.EmulatorHost.TrimEnd('/');
+        if (_emulatorHost is not null)
         {
             var builder = new StorageClientBuilder
             {
                 UnauthenticatedAccess = true,
-                BaseUri = emulatorHost!.TrimEnd('/') + "/storage/v1/"
+                BaseUri = _emulatorHost + "/storage/v1/"
             };
             _client = builder.Build();
             _urlSigner = null;
@@ -95,9 +96,11 @@ public sealed class GcsObjectStorage : IObjectStorage
         TimeSpan ttl,
         CancellationToken cancellationToken = default)
     {
-        if (_emulator || _urlSigner is null)
+        if (_emulatorHost is not null || _urlSigner is null)
         {
-            return $"http://localhost/{bucket}/{objectKey}?ttl={(int)ttl.TotalSeconds}";
+            var baseUri = _emulatorHost ?? "http://localhost";
+            var encodedKey = Uri.EscapeDataString(objectKey);
+            return $"{baseUri}/storage/v1/b/{bucket}/o/{encodedKey}?alt=media&ttl={(int)ttl.TotalSeconds}";
         }
 
         return await _urlSigner.SignAsync(
