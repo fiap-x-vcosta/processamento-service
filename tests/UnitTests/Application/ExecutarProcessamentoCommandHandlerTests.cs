@@ -33,10 +33,10 @@ public sealed class ExecutarProcessamentoCommandHandlerTests
 
         var factory = new Mock<IProcessamentoEventFactory>();
         factory.Setup(f => f.Iniciado(It.IsAny<Processamento>(), It.IsAny<DateTimeOffset>()))
-            .Returns((Processamento p, DateTimeOffset at) =>
+            .Returns((Processamento _, DateTimeOffset at) =>
                 OutboxMessage.Create(Guid.NewGuid(), "processamento-video-atualizado", 1, at, "{\"status\":\"iniciado\"}"));
         factory.Setup(f => f.Sucesso(It.IsAny<Processamento>(), It.IsAny<DateTimeOffset>()))
-            .Returns((Processamento p, DateTimeOffset at) =>
+            .Returns((Processamento _, DateTimeOffset at) =>
                 OutboxMessage.Create(Guid.NewGuid(), "processamento-video-atualizado", 1, at, "{\"status\":\"sucesso\"}"));
 
         var storage = new Mock<IObjectStorage>();
@@ -112,7 +112,7 @@ public sealed class ExecutarProcessamentoCommandHandlerTests
 
         var factory = new Mock<IProcessamentoEventFactory>();
         factory.Setup(f => f.Cancelado(entity, It.IsAny<DateTimeOffset>()))
-            .Returns((Processamento p, DateTimeOffset at) =>
+            .Returns((Processamento _, DateTimeOffset at) =>
                 OutboxMessage.Create(Guid.NewGuid(), "processamento-video-atualizado", 1, at, "{\"status\":\"cancelado\"}"));
 
         var storage = new Mock<IObjectStorage>();
@@ -154,7 +154,7 @@ public sealed class ExecutarProcessamentoCommandHandlerTests
 
         var factory = new Mock<IProcessamentoEventFactory>();
         factory.Setup(f => f.Falha(entity, It.IsAny<string>(), It.IsAny<DateTimeOffset>()))
-            .Returns((Processamento p, string motivo, DateTimeOffset at) =>
+            .Returns((Processamento _, string _, DateTimeOffset at) =>
                 OutboxMessage.Create(Guid.NewGuid(), "processamento-video-atualizado", 1, at, "{}"));
 
         var handler = CreateHandler(
@@ -191,7 +191,7 @@ public sealed class ExecutarProcessamentoCommandHandlerTests
 
         var factory = new Mock<IProcessamentoEventFactory>();
         factory.Setup(f => f.Falha(It.IsAny<Processamento>(), It.IsAny<string>(), It.IsAny<DateTimeOffset>()))
-            .Returns((Processamento p, string motivo, DateTimeOffset at) =>
+            .Returns((Processamento _, string _, DateTimeOffset at) =>
                 OutboxMessage.Create(Guid.NewGuid(), "processamento-video-atualizado", 1, at, "{}"));
 
         var downloader = new Mock<IOriginalDownloader>();

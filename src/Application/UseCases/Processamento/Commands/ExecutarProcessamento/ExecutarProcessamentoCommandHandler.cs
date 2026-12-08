@@ -219,7 +219,7 @@ public sealed class ExecutarProcessamentoCommandHandler(
         }
     }
 
-    private static void TryDeleteDirectory(string path)
+    private void TryDeleteDirectory(string path)
     {
         try
         {
@@ -228,8 +228,9 @@ public sealed class ExecutarProcessamentoCommandHandler(
                 Directory.Delete(path, recursive: true);
             }
         }
-        catch
+        catch (Exception ex)
         {
+            logger.LogWarning(ex, "Falha ao limpar diretório temporário {Path}", path);
         }
     }
 }
