@@ -19,11 +19,12 @@ Controle do ciclo de extração por `videoId` (exclusão via lease).
 | `DonoDoLease` | `text` null | id estável do worker que segura o lease (ex. `{podName}:{instanceId}`) |
 | `ValidoAte` | `timestamptz` null | expiração do lease; heartbeat renova |
 | `MotivoFalha` | `text` null | falha de domínio |
-| `IniciadoPublicado` | `boolean` | evita enfileirar segundo `iniciado` no outbox após reclaim |
 | `CriadoEm` | `timestamptz` | UTC |
 | `AtualizadoEm` | `timestamptz` | UTC |
 
 Índices: `Status`; `(DonoDoLease, ValidoAte)` para reclaim.
+
+`Status = Processando` é a verdade de que o ciclo já **iniciou** (1º frame no frio + outbox `iniciado` na mesma transação de aplicação). Enquanto `Enfileirado`, ainda não houve `iniciado`.
 
 Chaves de object storage **não** são colunas: derivadas de `VideoId`.
 
@@ -49,6 +50,7 @@ Frames são removidos ao concluir o ciclo (RF19); zip permanece 7 dias após suc
 
 - **Amostragem (RF22):** 1 frame extraído a cada 30 frames da fonte (`AmostragemFrames.FramesFontePorFrameExtraido = 30`).
 - **Checkpoint:** commit periódico no Postgres após objetos confirmados no frio. Configuração `Checkpoint:EveryNFrames` (env `Checkpoint__EveryNFrames`), default `1`.
+- **Lease:** claim atômico no Postgres (Parte 3) — `UPDATE … WHERE` lease livre/expirado; o método de domínio sozinho não serializa dois pods.
 
 ## Outbox
 

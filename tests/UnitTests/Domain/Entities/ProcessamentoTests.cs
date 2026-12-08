@@ -23,7 +23,6 @@ public sealed class ProcessamentoTests
         Assert.Equal(0, proc.FramesConfirmados);
         Assert.Equal(0, proc.Tentativas);
         Assert.Null(proc.TotalFramesEstimado);
-        Assert.False(proc.IniciadoPublicado);
         Assert.Equal($"{videoId}/frames.zip", proc.ZipObjectKey);
         Assert.Equal($"{videoId}/frames/0.jpg", proc.FrameObjectKey(0));
     }
@@ -75,47 +74,48 @@ public sealed class ProcessamentoTests
     }
 
     [Fact]
-    public void FluxoFeliz_ConfirmaFramesESucesso()
+    public void FluxoFeliz_PrimeiroFrameViraProcessando_DepoisSucesso()
     {
         var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), Agora);
         proc.TentarClaimLease("worker-a", Agora, Agora.AddMinutes(1));
         proc.DefinirTotalFramesEstimado(2, Agora);
-        proc.MarcarProcessando(Agora);
+
         proc.ConfirmarFrame(0, Agora);
-        proc.MarcarIniciadoPublicado(Agora);
+        Assert.Equal(StatusProcessamento.Processando, proc.Status);
+        Assert.Equal(0, proc.UltimoFrameConfirmado);
+
         proc.ConfirmarFrame(1, Agora);
         proc.MarcarSucesso(Agora);
 
         Assert.Equal(StatusProcessamento.Sucesso, proc.Status);
         Assert.Equal(2, proc.FramesConfirmados);
-        Assert.True(proc.IniciadoPublicado);
         Assert.Null(proc.DonoDoLease);
         Assert.True(proc.EstaTerminal());
     }
 
     [Fact]
-    public void MarcarIniciadoPublicado_SemFrame_Lanca()
+    public void ConfirmarFrame_EnfileiradoComIndiceDiferenteDeZero_Lanca()
     {
         var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), Agora);
-        proc.MarcarProcessando(Agora);
 
-        Assert.Throws<BusinessRuleException>(() => proc.MarcarIniciadoPublicado(Agora));
+        Assert.Throws<BusinessRuleException>(() => proc.ConfirmarFrame(1, Agora));
+        Assert.Equal(StatusProcessamento.Enfileirado, proc.Status);
     }
 
     [Fact]
     public void ConfirmarFrame_ForaDeOrdem_Lanca()
     {
         var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), Agora);
-        proc.MarcarProcessando(Agora);
+        proc.ConfirmarFrame(0, Agora);
 
-        Assert.Throws<BusinessRuleException>(() => proc.ConfirmarFrame(1, Agora));
+        Assert.Throws<BusinessRuleException>(() => proc.ConfirmarFrame(2, Agora));
     }
 
     [Fact]
     public void SolicitarCancelamento_E_MarcarCancelado()
     {
         var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), Agora);
-        proc.MarcarProcessando(Agora);
+        proc.ConfirmarFrame(0, Agora);
         proc.SolicitarCancelamento(Agora);
         Assert.Equal(StatusProcessamento.CancelamentoSolicitado, proc.Status);
 

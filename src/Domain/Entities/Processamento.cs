@@ -26,8 +26,6 @@ public sealed class Processamento
 
     public string? MotivoFalha { get; private set; }
 
-    public bool IniciadoPublicado { get; private set; }
-
     public DateTimeOffset CriadoEm { get; private set; }
 
     public DateTimeOffset AtualizadoEm { get; private set; }
@@ -64,7 +62,6 @@ public sealed class Processamento
             DonoDoLease = null,
             ValidoAte = null,
             MotivoFalha = null,
-            IniciadoPublicado = false,
             CriadoEm = agora,
             AtualizadoEm = agora
         };
@@ -161,18 +158,26 @@ public sealed class Processamento
         AtualizadoEm = agora;
     }
 
-    public void MarcarProcessando(DateTimeOffset agora)
-    {
-        EnsureStatus(StatusProcessamento.Enfileirado, StatusProcessamento.Processando);
-        Status = StatusProcessamento.Processando;
-        MotivoFalha = null;
-        AtualizadoEm = agora;
-    }
-
     public void ConfirmarFrame(int indice, DateTimeOffset agora)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(indice);
         EnsureNaoTerminal();
+
+        if (Status is StatusProcessamento.Enfileirado)
+        {
+            if (indice != 0)
+            {
+                throw new BusinessRuleException(
+                    "O primeiro frame confirmado deve ser o índice 0.");
+            }
+
+            Status = StatusProcessamento.Processando;
+            MotivoFalha = null;
+            UltimoFrameConfirmado = 0;
+            AtualizadoEm = agora;
+            return;
+        }
+
         EnsureStatus(
             StatusProcessamento.Processando,
             StatusProcessamento.CancelamentoSolicitado);
@@ -185,19 +190,6 @@ public sealed class Processamento
         }
 
         UltimoFrameConfirmado = indice;
-        AtualizadoEm = agora;
-    }
-
-    public void MarcarIniciadoPublicado(DateTimeOffset agora)
-    {
-        if (UltimoFrameConfirmado < 0)
-        {
-            throw new BusinessRuleException(
-                "iniciado exige ao menos um frame confirmado no frio.");
-        }
-
-        EnsureStatus(StatusProcessamento.Processando, StatusProcessamento.CancelamentoSolicitado);
-        IniciadoPublicado = true;
         AtualizadoEm = agora;
     }
 

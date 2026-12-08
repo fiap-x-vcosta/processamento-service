@@ -73,7 +73,6 @@ public sealed class ProcessamentoBranchTests
     public void MarcarSucesso_SemTotal_Lanca()
     {
         var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), Agora);
-        proc.MarcarProcessando(Agora);
         proc.ConfirmarFrame(0, Agora);
 
         Assert.Throws<BusinessRuleException>(() => proc.MarcarSucesso(Agora));
@@ -84,7 +83,6 @@ public sealed class ProcessamentoBranchTests
     {
         var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), Agora);
         proc.DefinirTotalFramesEstimado(3, Agora);
-        proc.MarcarProcessando(Agora);
         proc.ConfirmarFrame(0, Agora);
 
         Assert.Throws<BusinessRuleException>(() => proc.MarcarSucesso(Agora));
@@ -99,15 +97,14 @@ public sealed class ProcessamentoBranchTests
     }
 
     [Fact]
-    public void MarcarProcessando_APartirDeSucesso_Lanca()
+    public void ConfirmarFrame_APartirDeSucesso_Lanca()
     {
         var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), Agora);
         proc.DefinirTotalFramesEstimado(1, Agora);
-        proc.MarcarProcessando(Agora);
         proc.ConfirmarFrame(0, Agora);
         proc.MarcarSucesso(Agora);
 
-        Assert.Throws<BusinessRuleException>(() => proc.MarcarProcessando(Agora));
+        Assert.Throws<BusinessRuleException>(() => proc.ConfirmarFrame(1, Agora));
     }
 
     [Fact]
@@ -140,11 +137,23 @@ public sealed class ProcessamentoBranchTests
     {
         var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), Agora);
         proc.DefinirTotalFramesEstimado(1, Agora);
-        proc.MarcarProcessando(Agora);
         proc.ConfirmarFrame(0, Agora);
         proc.MarcarSucesso(Agora);
 
         Assert.True(proc.EstaTerminal());
         Assert.Equal(StatusProcessamento.Sucesso, proc.Status);
+    }
+
+    [Fact]
+    public void ReclaimAposProcessando_NaoVoltaParaEnfileirado()
+    {
+        var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), Agora);
+        proc.TentarClaimLease("worker-a", Agora, Agora.AddSeconds(10));
+        proc.ConfirmarFrame(0, Agora);
+
+        var depois = Agora.AddMinutes(1);
+        Assert.True(proc.TentarClaimLease("worker-b", depois, depois.AddMinutes(1)));
+        Assert.Equal(StatusProcessamento.Processando, proc.Status);
+        Assert.Equal(0, proc.UltimoFrameConfirmado);
     }
 }
