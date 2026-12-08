@@ -15,7 +15,7 @@ public sealed class ObterZipUrlQueryHandlerExtraTests
     public async Task Handle_UserIdDivergente_NotFound()
     {
         var agora = DateTimeOffset.UtcNow;
-        var entity = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 30, agora);
+        var entity = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 30, "https://signed.read", agora);
         entity.ConfirmarFrameFonte(0, agora);
         entity.MarcarSucesso(agora);
 
@@ -39,7 +39,7 @@ public sealed class ObterZipUrlQueryHandlerExtraTests
     {
         var agora = DateTimeOffset.UtcNow;
         var userId = Guid.NewGuid();
-        var entity = Processamento.Criar(Guid.NewGuid(), userId, 30, agora);
+        var entity = Processamento.Criar(Guid.NewGuid(), userId, 30, "https://signed.read", agora);
         entity.ConfirmarFrameFonte(0, agora);
         entity.MarcarSucesso(agora);
 

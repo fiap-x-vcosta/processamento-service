@@ -52,6 +52,15 @@ public sealed class OutboxRelayHostedService(
                 ["eventType"] = message.Type
             };
 
+            if (message.Type == EventTypes.ProcessamentoVideoAtualizado)
+            {
+                var envelope = EventJson.Deserialize<ProcessamentoVideoAtualizadoData>(message.Payload);
+                if (envelope?.Data is not null)
+                {
+                    attributes["status"] = JsonCamel(envelope.Data.Status);
+                }
+            }
+
             tracePropagator.Inject(attributes, topicId);
             await transport.PublishAsync(
                 topicId,
@@ -62,5 +71,13 @@ public sealed class OutboxRelayHostedService(
             message.MarkPublished(DateTimeOffset.UtcNow);
             await unitOfWork.SaveChangesAsync(cancellationToken);
         }
+    }
+
+    private static string JsonCamel<TEnum>(TEnum value) where TEnum : struct, Enum
+    {
+        var name = value.ToString();
+        return string.IsNullOrEmpty(name)
+            ? name
+            : char.ToLowerInvariant(name[0]) + name[1..];
     }
 }

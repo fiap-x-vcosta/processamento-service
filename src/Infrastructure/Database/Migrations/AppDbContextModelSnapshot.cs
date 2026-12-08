@@ -88,6 +88,9 @@ namespace Infrastructure.Database.Migrations
                     b.Property<string>("MotivoFalha")
                         .HasColumnType("text");
 
+                    b.Property<string>("SignedReadUrl")
+                        .HasColumnType("text");
+
                     b.Property<short>("Status")
                         .HasColumnType("smallint");
 

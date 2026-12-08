@@ -1,0 +1,235 @@
+using System.IO.Compression;
+using Application.Abstractions.Media;
+using Application.Abstractions.Messaging;
+using Application.Abstractions.Persistence;
+using Application.Abstractions.Storage;
+using Application.Options;
+using Domain.Enums;
+using MediatR;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+
+namespace Application.UseCases.Processamento.Commands.ExecutarProcessamento;
+
+public sealed class ExecutarProcessamentoCommandHandler(
+    IProcessamentoRepository processamentos,
+    IOutboxRepository outbox,
+    IUnitOfWork unitOfWork,
+    IObjectStorage storage,
+    IOriginalDownloader downloader,
+    IFrameExtractor frameExtractor,
+    IProcessamentoEventFactory eventFactory,
+    IOptions<StorageOptions> storageOptions,
+    IOptions<CheckpointOptions> checkpointOptions,
+    IOptions<WorkerOptions> workerOptions,
+    ILogger<ExecutarProcessamentoCommandHandler> logger)
+    : IRequestHandler<ExecutarProcessamentoCommand>
+{
+    public async Task Handle(ExecutarProcessamentoCommand request, CancellationToken cancellationToken)
+    {
+        var entity = await processamentos.GetByVideoIdAsync(request.VideoId, cancellationToken);
+        if (entity is null || entity.EstaTerminal())
+        {
+            return;
+        }
+
+        var agora = DateTimeOffset.UtcNow;
+        if (entity.Status is StatusProcessamento.CancelamentoSolicitado)
+        {
+            await FinalizarCanceladoAsync(entity, agora, cancellationToken);
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(entity.SignedReadUrl))
+        {
+            await FinalizarFalhaAsync(entity, "URL assinada do original ausente.", agora, cancellationToken);
+            return;
+        }
+
+        var workDir = Path.Combine(Path.GetTempPath(), $"proc-{entity.VideoId:N}");
+        Directory.CreateDirectory(workDir);
+        var sourcePath = Path.Combine(workDir, "original");
+        try
+        {
+            await downloader.DownloadToFileAsync(entity.SignedReadUrl, sourcePath, cancellationToken);
+
+            var samplesSinceCheckpoint = 0;
+            var everyN = Math.Max(1, checkpointOptions.Value.EveryNFrames);
+            var bucket = storageOptions.Value.FramesBucket;
+
+            while (!entity.ExtracaoCompleta)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+
+                entity = await processamentos.GetByVideoIdAsync(request.VideoId, cancellationToken)
+                    ?? entity;
+                if (entity.Status is StatusProcessamento.CancelamentoSolicitado)
+                {
+                    await FinalizarCanceladoAsync(entity, DateTimeOffset.UtcNow, cancellationToken);
+                    return;
+                }
+
+                agora = DateTimeOffset.UtcNow;
+                var leaseAte = agora.AddSeconds(Math.Max(30, workerOptions.Value.LeaseSeconds));
+                entity.RenovarLease(workerOptions.Value.InstanceId, agora, leaseAte);
+
+                var indice = entity.ProximoFrameFonte;
+                var objectKey = entity.FrameObjectKey(indice);
+                var localFrame = Path.Combine(workDir, $"{indice}.jpg");
+
+                if (!await storage.ExistsAsync(bucket, objectKey, cancellationToken))
+                {
+                    await frameExtractor.ExtractFrameJpegAsync(
+                        sourcePath,
+                        indice,
+                        localFrame,
+                        cancellationToken);
+                    await using (var fs = File.OpenRead(localFrame))
+                    {
+                        await storage.UploadAsync(bucket, objectKey, fs, "image/jpeg", cancellationToken);
+                    }
+                }
+
+                var eraPrimeiro = entity.UltimoFrameProcessado < 0;
+                entity.ConfirmarFrameFonte(indice, DateTimeOffset.UtcNow);
+                if (eraPrimeiro)
+                {
+                    await outbox.AddAsync(
+                        eventFactory.Iniciado(entity, DateTimeOffset.UtcNow),
+                        cancellationToken);
+                }
+
+                samplesSinceCheckpoint++;
+                if (eraPrimeiro || samplesSinceCheckpoint >= everyN || entity.ExtracaoCompleta)
+                {
+                    await unitOfWork.SaveChangesAsync(cancellationToken);
+                    samplesSinceCheckpoint = 0;
+                }
+            }
+
+            await GerarZipEConcluirAsync(entity, workDir, cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Falha ao processar {VideoId}", request.VideoId);
+            entity = await processamentos.GetByVideoIdAsync(request.VideoId, cancellationToken) ?? entity;
+            if (entity.EstaTerminal())
+            {
+                return;
+            }
+
+            agora = DateTimeOffset.UtcNow;
+            entity.IncrementarTentativa(agora);
+            entity.LiberarLease(agora);
+            if (entity.Tentativas >= workerOptions.Value.MaxAttempts)
+            {
+                await FinalizarFalhaAsync(entity, ex.Message, agora, cancellationToken);
+            }
+            else
+            {
+                await unitOfWork.SaveChangesAsync(cancellationToken);
+            }
+        }
+        finally
+        {
+            TryDeleteDirectory(workDir);
+        }
+    }
+
+    private async Task GerarZipEConcluirAsync(
+        Domain.Entities.Processamento entity,
+        string workDir,
+        CancellationToken cancellationToken)
+    {
+        var bucket = storageOptions.Value.FramesBucket;
+        var zipPath = Path.Combine(workDir, "frames.zip");
+        await using (var zipFs = File.Create(zipPath))
+        using (var archive = new ZipArchive(zipFs, ZipArchiveMode.Create))
+        {
+            for (var indice = 0; indice < entity.TotalFrames; indice += Domain.Entities.Processamento.FramesPorAmostra)
+            {
+                if (indice > entity.UltimoFrameProcessado)
+                {
+                    break;
+                }
+
+                var objectKey = entity.FrameObjectKey(indice);
+                await using var frameStream = await storage.OpenReadAsync(bucket, objectKey, cancellationToken);
+                var entry = archive.CreateEntry($"{indice}.jpg", CompressionLevel.Fastest);
+                await using var entryStream = entry.Open();
+                await frameStream.CopyToAsync(entryStream, cancellationToken);
+            }
+        }
+
+        await using (var zipUpload = File.OpenRead(zipPath))
+        {
+            await storage.UploadAsync(
+                bucket,
+                entity.ZipObjectKey,
+                zipUpload,
+                "application/zip",
+                cancellationToken);
+        }
+
+        var agora = DateTimeOffset.UtcNow;
+        entity.MarcarSucesso(agora);
+        entity.LimparSignedReadUrl(agora);
+        await outbox.AddAsync(eventFactory.Sucesso(entity, agora), cancellationToken);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        await LimparFramesAsync(entity, cancellationToken);
+    }
+
+    private async Task FinalizarCanceladoAsync(
+        Domain.Entities.Processamento entity,
+        DateTimeOffset agora,
+        CancellationToken cancellationToken)
+    {
+        entity.MarcarCancelado(agora);
+        entity.LimparSignedReadUrl(agora);
+        await outbox.AddAsync(eventFactory.Cancelado(entity, agora), cancellationToken);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        await LimparFramesAsync(entity, cancellationToken);
+    }
+
+    private async Task FinalizarFalhaAsync(
+        Domain.Entities.Processamento entity,
+        string motivo,
+        DateTimeOffset agora,
+        CancellationToken cancellationToken)
+    {
+        entity.MarcarFalha(motivo, agora);
+        entity.LimparSignedReadUrl(agora);
+        await outbox.AddAsync(eventFactory.Falha(entity, motivo, agora), cancellationToken);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        await LimparFramesAsync(entity, cancellationToken);
+    }
+
+    private async Task LimparFramesAsync(
+        Domain.Entities.Processamento entity,
+        CancellationToken cancellationToken)
+    {
+        var bucket = storageOptions.Value.FramesBucket;
+        for (var indice = 0; indice < entity.TotalFrames; indice += Domain.Entities.Processamento.FramesPorAmostra)
+        {
+            await storage.DeleteAsync(bucket, entity.FrameObjectKey(indice), cancellationToken);
+        }
+    }
+
+    private static void TryDeleteDirectory(string path)
+    {
+        try
+        {
+            if (Directory.Exists(path))
+            {
+                Directory.Delete(path, recursive: true);
+            }
+        }
+        catch
+        {
+        }
+    }
+}

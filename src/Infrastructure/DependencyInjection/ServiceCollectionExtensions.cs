@@ -1,3 +1,4 @@
+using Application.Abstractions.Media;
 using Application.Abstractions.Messaging;
 using Application.Abstractions.Persistence;
 using Application.Abstractions.Storage;
@@ -6,6 +7,7 @@ using BuildingBlocks.Events;
 using BuildingBlocks.Messaging;
 using Infrastructure.Database;
 using Infrastructure.Database.Repositories;
+using Infrastructure.Media;
 using Infrastructure.Messaging;
 using Infrastructure.Options;
 using Infrastructure.Storage;
@@ -25,6 +27,7 @@ public static class ServiceCollectionExtensions
     {
         services.Configure<StorageOptions>(configuration.GetSection(StorageOptions.SectionName));
         services.Configure<CheckpointOptions>(configuration.GetSection(CheckpointOptions.SectionName));
+        services.Configure<WorkerOptions>(configuration.GetSection(WorkerOptions.SectionName));
         services.Configure<HostingOptions>(configuration.GetSection(HostingOptions.SectionName));
 
         services.AddDbContext<AppDbContext>(options =>
@@ -42,6 +45,7 @@ public static class ServiceCollectionExtensions
             StringComparison.OrdinalIgnoreCase);
 
         var useInMemoryStorage = configuration.GetValue("Storage:UseInMemory", false) || isTesting;
+        var useStubMedia = configuration.GetValue("Media:UseStub", false) || useInMemoryStorage;
 
         if (useInMemoryStorage)
         {
@@ -50,6 +54,17 @@ public static class ServiceCollectionExtensions
         else
         {
             services.AddSingleton<IObjectStorage, GcsObjectStorage>();
+        }
+
+        if (useStubMedia)
+        {
+            services.AddSingleton<IFrameExtractor, StubFrameExtractor>();
+            services.AddSingleton<IOriginalDownloader, StubOriginalDownloader>();
+        }
+        else
+        {
+            services.AddSingleton<IFrameExtractor, FfmpegFrameExtractor>();
+            services.AddHttpClient<IOriginalDownloader, HttpOriginalDownloader>();
         }
 
         var useInMemoryPubSub = configuration.GetValue("PubSub:UseInMemory", false) || isTesting;
@@ -63,13 +78,29 @@ public static class ServiceCollectionExtensions
         {
             services.RemoveAll<IPubSubTransport>();
             services.AddSingleton<InMemoryPubSubTransport>();
-            services.AddSingleton<IPubSubTransport>(sp => sp.GetRequiredService<InMemoryPubSubTransport>());
+            services.AddSingleton<IPubSubTransport>(sp =>
+            {
+                var memory = sp.GetRequiredService<InMemoryPubSubTransport>();
+                var hosting = configuration.GetSection(HostingOptions.SectionName).Get<HostingOptions>()
+                    ?? new HostingOptions();
+                memory.BindSubscription(TopicIds.UploadVideoAtualizado, hosting.UploadVideoSubscriptionId);
+                memory.BindSubscription(TopicIds.CancelamentoSolicitado, hosting.CancelamentoSubscriptionId);
+                return memory;
+            });
         }
 
         var runWorkers = configuration.GetValue("Hosting:RunWorkers", true);
         if (runWorkers)
         {
             services.AddHostedService<OutboxRelayHostedService>();
+            services.AddHostedService<ProcessamentoWorkerHostedService>();
+
+            var hosting = configuration.GetSection(HostingOptions.SectionName).Get<HostingOptions>()
+                ?? new HostingOptions();
+            services.AddEventSubscriptionWorker<UploadVideoAtualizadoData, UploadVideoAtualizadoConsumer>(
+                hosting.UploadVideoSubscriptionId);
+            services.AddEventSubscriptionWorker<CancelamentoSolicitadoData, CancelamentoSolicitadoConsumer>(
+                hosting.CancelamentoSubscriptionId);
         }
 
         return services;

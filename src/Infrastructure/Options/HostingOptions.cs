@@ -7,4 +7,8 @@ public sealed class HostingOptions
     public bool RunWorkers { get; set; } = true;
 
     public bool MigrateOnStartup { get; set; } = true;
+
+    public string UploadVideoSubscriptionId { get; set; } = "processamento-upload-video-atualizado";
+
+    public string CancelamentoSubscriptionId { get; set; } = "processamento-cancelamento-solicitado";
 }

@@ -19,6 +19,7 @@ Controle do ciclo de extração por `videoId` (exclusão via lease). **Sem triag
 | `DonoDoLease` | `text` null | id da instância do worker (ex. `{podName}:{instanceId}`) |
 | `ValidoAte` | `timestamptz` null | expiração do lease; heartbeat renova |
 | `MotivoFalha` | `text` null | falha de domínio |
+| `SignedReadUrl` | `text` null | URL assinada do original (handoff); limpa ao terminal |
 | `CriadoEm` | `timestamptz` | UTC |
 | `AtualizadoEm` | `timestamptz` | UTC |
 
@@ -52,8 +53,8 @@ Frames removidos ao concluir o ciclo (RF19); zip permanece 7 dias após sucesso 
 
 - **Amostragem (RF22):** `Processamento.FramesPorAmostra = 30` — índices na fonte `0`, `30`, `60`, … até cobrir `TotalFrames`. Não é env; não é triagem.
 - **Checkpoint:** `Checkpoint__EveryNFrames` = amostras entre commits no Postgres (default **`10`**). Independente de `FramesPorAmostra`.
-- **Claim atômico (Parte 3 — obrigatório):** `UPDATE … WHERE` lease livre/expirado (ou `SELECT FOR UPDATE`) para dois pods não claimarem o mesmo `Enfileirado`. Lock/atualização atômica; o método de domínio sozinho não serializa processos.
-- **Handoff:** contrato do evento carrega `totalFrames` (e `signedReadUrl` já existente) — catálogo + `upload` na Parte 2.
+- **Claim atômico:** `SELECT … FOR UPDATE SKIP LOCKED` com lease livre/expirado (ou mesmo dono) para dois workers não claimarem o mesmo `videoId`. O método de domínio sozinho não serializa processos.
+- **Handoff:** `upload-video-atualizado` (persistência/sucesso) carrega `totalFrames` e `signedReadUrl`.
 
 ## Outbox
 

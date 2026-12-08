@@ -12,7 +12,7 @@ public sealed class RepositoriesTests
     {
         await using var db = CreateDb();
         var repo = new ProcessamentoRepository(db);
-        var entity = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 120, DateTimeOffset.UtcNow);
+        var entity = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 120, "https://signed.read", DateTimeOffset.UtcNow);
 
         await repo.AddAsync(entity);
         await db.SaveChangesAsync();
@@ -59,7 +59,7 @@ public sealed class RepositoriesTests
     {
         await using var db = CreateDb();
         var uow = new UnitOfWork(db);
-        db.Processamentos.Add(Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 10, DateTimeOffset.UtcNow));
+        db.Processamentos.Add(Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 10, "https://signed.read", DateTimeOffset.UtcNow));
         await uow.SaveChangesAsync();
         Assert.Equal(1, await db.Processamentos.CountAsync());
     }

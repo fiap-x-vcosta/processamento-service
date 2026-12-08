@@ -15,7 +15,7 @@ public sealed class SolicitarCancelamentoCommandHandlerTests
     {
         var agora = DateTimeOffset.UtcNow;
         var userId = Guid.NewGuid();
-        var entity = Processamento.Criar(Guid.NewGuid(), userId, 100, agora);
+        var entity = Processamento.Criar(Guid.NewGuid(), userId, 100, "https://signed.read", agora);
         OutboxMessage? captured = null;
 
         var repo = new Mock<IProcessamentoRepository>();
@@ -53,7 +53,7 @@ public sealed class SolicitarCancelamentoCommandHandlerTests
     [Fact]
     public async Task Handle_UserIdDivergente_NotFound()
     {
-        var entity = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 100, DateTimeOffset.UtcNow);
+        var entity = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 100, "https://signed.read", DateTimeOffset.UtcNow);
         var repo = new Mock<IProcessamentoRepository>();
         repo.Setup(r => r.GetByVideoIdAsync(entity.VideoId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(entity);

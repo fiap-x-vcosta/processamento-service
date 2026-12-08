@@ -28,6 +28,8 @@ public sealed class Processamento
 
     public string? MotivoFalha { get; private set; }
 
+    public string? SignedReadUrl { get; private set; }
+
     public DateTimeOffset CriadoEm { get; private set; }
 
     public DateTimeOffset AtualizadoEm { get; private set; }
@@ -65,6 +67,7 @@ public sealed class Processamento
         Guid videoId,
         Guid userId,
         int totalFrames,
+        string signedReadUrl,
         DateTimeOffset agora)
     {
         if (videoId == Guid.Empty)
@@ -78,6 +81,7 @@ public sealed class Processamento
         }
 
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(totalFrames);
+        ArgumentException.ThrowIfNullOrWhiteSpace(signedReadUrl);
 
         return new Processamento
         {
@@ -90,9 +94,16 @@ public sealed class Processamento
             DonoDoLease = null,
             ValidoAte = null,
             MotivoFalha = null,
+            SignedReadUrl = signedReadUrl,
             CriadoEm = agora,
             AtualizadoEm = agora
         };
+    }
+
+    public void LimparSignedReadUrl(DateTimeOffset agora)
+    {
+        SignedReadUrl = null;
+        AtualizadoEm = agora;
     }
 
     public string FrameObjectKey(int indiceFonte) => MidiaObjectKeys.Frame(VideoId, indiceFonte);
@@ -112,11 +123,6 @@ public sealed class Processamento
         ArgumentException.ThrowIfNullOrWhiteSpace(dono);
 
         if (EstaTerminal())
-        {
-            return false;
-        }
-
-        if (Status is StatusProcessamento.CancelamentoSolicitado)
         {
             return false;
         }
