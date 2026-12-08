@@ -12,6 +12,7 @@ Canon de produto: [`docs`](https://github.com/fiap-x-vcosta/docs).
 - Outbox/inbox ([ADR 003](https://github.com/fiap-x-vcosta/docs/blob/main/adrs/003-outbox-inbox.md))
 - Amostragem RF22: `FramesPorAmostra = 30` (`0`, `30`, `60`, …); `TotalFrames` vem do upload (sem ffprobe neste serviço)
 - Checkpoint: `Checkpoint__EveryNFrames` (default `10` amostras entre commits)
+- Worker: claim `FOR UPDATE SKIP LOCKED`, FFmpeg amostragem, zip + limpeza de frames (RF19); consumers `upload-video-atualizado` e `cancelamento-solicitado`
 - **Sem** thumbs de catálogo e **sem** GET frame — thumbs só em `upload`
 - **Sem smoke próprio** — smoke via e2e
 - **Sem HTTPRoute público** — acesso via `bff` / chamadas internas
@@ -21,8 +22,8 @@ Canon de produto: [`docs`](https://github.com/fiap-x-vcosta/docs).
 | Peça | Papel |
 |------|--------|
 | `src/Domain` | `Processamento`, lease/checkpoint, outbox/inbox, amostragem |
-| `src/Application` | UseCases MediatR + options (`CheckpointOptions`) |
-| `src/Infrastructure` | EF, GCS, outbox relay, Pub/Sub |
+| `src/Application` | UseCases MediatR + options (`CheckpointOptions`, `WorkerOptions`) |
+| `src/Infrastructure` | EF, GCS, FFmpeg, consumers, outbox relay, worker lease |
 | `src/Api` | Controllers `SystemApi/` (progresso, zip, cancelamento) + health |
 | `docs/modelo-de-dados.md` | ER do serviço |
 | `docs/requestly/` | Collection SystemApi local (sem environments) |
@@ -48,7 +49,7 @@ dotnet test tests/UnitTests/UnitTests.csproj -c Release \
   /p:CollectCoverage=true \
   /p:CoverletOutputFormat=cobertura \
   /p:Include=[Domain]*%2c[Application]*%2c[Infrastructure]*%2c[Api]* \
-  /p:ExcludeByFile=**/Program.cs%2c**/ServiceCollectionExtensions.cs%2c**/WebApplicationExtensions.cs%2c**/Migrations/**/*.cs%2c**/GcsObjectStorage.cs%2c**/OutboxRelayHostedService.cs%2c**/AppDbContextFactory.cs \
+  /p:ExcludeByFile=**/Program.cs%2c**/ServiceCollectionExtensions.cs%2c**/WebApplicationExtensions.cs%2c**/Migrations/**/*.cs%2c**/GcsObjectStorage.cs%2c**/OutboxRelayHostedService.cs%2c**/ProcessamentoWorkerHostedService.cs%2c**/FfmpegFrameExtractor.cs%2c**/HttpOriginalDownloader.cs%2c**/UploadVideoAtualizadoConsumer.cs%2c**/CancelamentoSolicitadoConsumer.cs%2c**/AppDbContextFactory.cs \
   /p:Threshold=80 \
   /p:ThresholdType=line%2Cbranch \
   /p:ThresholdStat=minimum

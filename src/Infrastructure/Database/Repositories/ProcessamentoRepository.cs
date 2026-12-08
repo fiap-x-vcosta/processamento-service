@@ -1,5 +1,6 @@
 using Application.Abstractions.Persistence;
 using Domain.Entities;
+using Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace Infrastructure.Database.Repositories;
@@ -14,4 +15,41 @@ public sealed class ProcessamentoRepository(AppDbContext db) : IProcessamentoRep
 
     public Task<Processamento?> GetByVideoIdAsync(Guid videoId, CancellationToken cancellationToken = default) =>
         db.Processamentos.FirstOrDefaultAsync(p => p.VideoId == videoId, cancellationToken);
+
+    public async Task<Processamento?> ClaimNextAsync(
+        string dono,
+        DateTimeOffset agora,
+        DateTimeOffset validoAte,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(dono);
+        await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
+
+        var entity = await db.Processamentos
+            .FromSqlRaw(
+                """
+                SELECT * FROM processamentos
+                WHERE "Status" IN ({0}, {1}, {2})
+                  AND ("DonoDoLease" IS NULL OR "ValidoAte" IS NULL OR "ValidoAte" < {3} OR "DonoDoLease" = {4})
+                ORDER BY "CriadoEm"
+                FOR UPDATE SKIP LOCKED
+                LIMIT 1
+                """,
+                (short)StatusProcessamento.Enfileirado,
+                (short)StatusProcessamento.Processando,
+                (short)StatusProcessamento.CancelamentoSolicitado,
+                agora,
+                dono)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (entity is null || !entity.TentarClaimLease(dono, agora, validoAte))
+        {
+            await tx.CommitAsync(cancellationToken);
+            return null;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        await tx.CommitAsync(cancellationToken);
+        return entity;
+    }
 }

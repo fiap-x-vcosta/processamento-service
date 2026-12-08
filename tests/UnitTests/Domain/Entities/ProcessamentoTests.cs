@@ -14,7 +14,7 @@ public sealed class ProcessamentoTests
         var videoId = Guid.NewGuid();
         var userId = Guid.NewGuid();
 
-        var proc = Processamento.Criar(videoId, userId, totalFrames: 1000, Agora);
+        var proc = Processamento.Criar(videoId, userId, 1000, "https://signed.read", Agora);
 
         Assert.Equal(videoId, proc.VideoId);
         Assert.Equal(userId, proc.UserId);
@@ -26,26 +26,43 @@ public sealed class ProcessamentoTests
         Assert.Equal(0, proc.ProgressoPercentual);
         Assert.Equal($"{videoId}/frames.zip", proc.ZipObjectKey);
         Assert.Equal($"{videoId}/frames/0.jpg", proc.FrameObjectKey(0));
+        Assert.Equal("https://signed.read", proc.SignedReadUrl);
+    }
+
+    [Fact]
+    public void LimparSignedReadUrl_RemoveUrl()
+    {
+        var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 100, "https://signed.read", Agora);
+        proc.LimparSignedReadUrl(Agora.AddSeconds(1));
+
+        Assert.Null(proc.SignedReadUrl);
+    }
+
+    [Fact]
+    public void Criar_ComSignedReadUrlVazia_Lanca()
+    {
+        Assert.Throws<ArgumentException>(() =>
+            Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 100, " ", Agora));
     }
 
     [Fact]
     public void Criar_ComTotalFramesInvalido_Lanca()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 0, Agora));
+            Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 0, "https://signed.read", Agora));
     }
 
     [Fact]
     public void Criar_ComVideoIdVazio_Lanca()
     {
         Assert.Throws<ArgumentException>(() =>
-            Processamento.Criar(Guid.Empty, Guid.NewGuid(), 100, Agora));
+            Processamento.Criar(Guid.Empty, Guid.NewGuid(), 100, "https://signed.read", Agora));
     }
 
     [Fact]
     public void TentarClaimLease_ExclusaoPorVideoId_SegundoWorkerFalha()
     {
-        var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 100, Agora);
+        var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 100, "https://signed.read", Agora);
         var until = Agora.AddMinutes(1);
 
         Assert.True(proc.TentarClaimLease("worker-a", Agora, until));
@@ -56,7 +73,7 @@ public sealed class ProcessamentoTests
     [Fact]
     public void TentarClaimLease_Expirado_PermiteReclaim()
     {
-        var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 100, Agora);
+        var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 100, "https://signed.read", Agora);
         Assert.True(proc.TentarClaimLease("worker-a", Agora, Agora.AddSeconds(30)));
 
         var depois = Agora.AddMinutes(2);
@@ -67,7 +84,7 @@ public sealed class ProcessamentoTests
     [Fact]
     public void FluxoFeliz_AmostragemNaFonte_E_Progresso()
     {
-        var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), totalFrames: 100, Agora);
+        var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 100, "https://signed.read", Agora);
         proc.TentarClaimLease("worker-a", Agora, Agora.AddMinutes(1));
 
         proc.ConfirmarFrameFonte(0, Agora);
@@ -89,7 +106,7 @@ public sealed class ProcessamentoTests
     [Fact]
     public void ConfirmarFrameFonte_ForaDaAmostragem_Lanca()
     {
-        var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 1000, Agora);
+        var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 1000, "https://signed.read", Agora);
         proc.ConfirmarFrameFonte(0, Agora);
 
         Assert.Throws<BusinessRuleException>(() => proc.ConfirmarFrameFonte(31, Agora));
@@ -98,7 +115,7 @@ public sealed class ProcessamentoTests
     [Fact]
     public void ConfirmarFrameFonte_EnfileiradoComIndiceDiferenteDeZero_Lanca()
     {
-        var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 1000, Agora);
+        var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 1000, "https://signed.read", Agora);
 
         Assert.Throws<BusinessRuleException>(() => proc.ConfirmarFrameFonte(30, Agora));
         Assert.Equal(StatusProcessamento.Enfileirado, proc.Status);
@@ -107,7 +124,7 @@ public sealed class ProcessamentoTests
     [Fact]
     public void SolicitarCancelamento_E_MarcarCancelado()
     {
-        var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 100, Agora);
+        var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 100, "https://signed.read", Agora);
         proc.ConfirmarFrameFonte(0, Agora);
         proc.SolicitarCancelamento(Agora);
         Assert.Equal(StatusProcessamento.CancelamentoSolicitado, proc.Status);
@@ -119,7 +136,7 @@ public sealed class ProcessamentoTests
     [Fact]
     public void MarcarFalha_DefineMotivoELiberaLease()
     {
-        var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 100, Agora);
+        var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 100, "https://signed.read", Agora);
         proc.TentarClaimLease("worker-a", Agora, Agora.AddMinutes(1));
         proc.MarcarFalha("ffmpeg falhou", Agora);
 
@@ -129,11 +146,11 @@ public sealed class ProcessamentoTests
     }
 
     [Fact]
-    public void PodeClaimLease_EmCancelamentoSolicitado_False()
+    public void PodeClaimLease_EmCancelamentoSolicitado_PermiteFinalizar()
     {
-        var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 100, Agora);
+        var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 100, "https://signed.read", Agora);
         proc.SolicitarCancelamento(Agora);
 
-        Assert.False(proc.PodeClaimLease("worker-a", Agora));
+        Assert.True(proc.PodeClaimLease("worker-a", Agora));
     }
 }

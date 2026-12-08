@@ -12,7 +12,7 @@ public sealed class ObterProgressoQueryHandlerTests
     public async Task Handle_RetornaProgresso()
     {
         var agora = DateTimeOffset.UtcNow;
-        var entity = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 300, agora);
+        var entity = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 300, "https://signed.read", agora);
         entity.ConfirmarFrameFonte(0, agora);
 
         var repo = new Mock<IProcessamentoRepository>();

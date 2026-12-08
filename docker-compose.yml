@@ -83,6 +83,7 @@ services:
         for topic in upload-video-atualizado processamento-video-atualizado cancelamento-solicitado; do
           create_topic "$$topic"
         done
+        create_subscription "processamento-upload-video-atualizado" "upload-video-atualizado"
         create_subscription "processamento-cancelamento-solicitado" "cancelamento-solicitado"
         create_subscription "debug-cancelamento-solicitado" "cancelamento-solicitado"
         echo "Pub/Sub emulator topics and subscriptions ready."
@@ -109,6 +110,9 @@ services:
       Hosting__RunWorkers: "false"
       Hosting__MigrateOnStartup: "true"
       Checkpoint__EveryNFrames: "10"
+      Worker__MaxAttempts: "5"
+      Worker__LeaseSeconds: "120"
+      Media__UseStub: "false"
       STORAGE_EMULATOR_HOST: fake-gcs:4443
       DD_SERVICE: processamento-service
       DD_ENV: local

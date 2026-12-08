@@ -58,7 +58,7 @@ public sealed class SystemApiTests(CustomWebApplicationFactory factory)
     {
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        db.Processamentos.Add(Processamento.Criar(videoId, userId, totalFrames, DateTimeOffset.UtcNow));
+        db.Processamentos.Add(Processamento.Criar(videoId, userId, totalFrames, "https://signed.read", DateTimeOffset.UtcNow));
         await db.SaveChangesAsync();
     }
 
