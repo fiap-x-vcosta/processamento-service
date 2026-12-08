@@ -17,7 +17,7 @@
         }
       },
       "rank": "a0",
-      "description": "SystemApi local. Base: http://localhost:8083. Header X-Service-Key = local-service-auth-key. Sem environments neste arquivo."
+      "description": "SystemApi. Environments: e2e/docs/requestly/environments/fiap-x.requestly.json (processamentoBaseUrl, videoId, userId, serviceAuthKey)."
     },
     {
       "id": "c1000001-0000-4000-8000-000000000010",
@@ -30,7 +30,8 @@
           "type": "inherit"
         }
       },
-      "rank": "a0"
+      "rank": "a0",
+      "description": "Health check (sem auth)."
     },
     {
       "id": "c1000001-0000-4000-8000-000000000011",
@@ -41,7 +42,7 @@
       "data": {
         "type": "http",
         "request": {
-          "url": "http://localhost:8083/processamento/health",
+          "url": "{{processamentoBaseUrl}}/processamento/health",
           "method": "GET",
           "headers": [],
           "queryParams": [],
@@ -69,7 +70,7 @@
         }
       },
       "rank": "a1",
-      "description": "Rotas SystemApi. Substitua videoId/userId por registros seedados no Postgres local."
+      "description": "Rotas SystemApi. Preencha videoId/userId no environment (após upload/triagem)."
     },
     {
       "id": "c1000001-0000-4000-8000-000000000021",
@@ -80,13 +81,15 @@
       "data": {
         "type": "http",
         "request": {
-          "url": "http://localhost:8083/system/processamento/videos/00000000-0000-4000-8000-000000000001/progresso",
+          "url": "{{processamentoBaseUrl}}/system/processamento/videos/{{videoId}}/progresso",
           "method": "GET",
           "headers": [
             {
+              "id": 1,
               "key": "X-Service-Key",
-              "value": "local-service-auth-key",
-              "isDisabled": false
+              "value": "{{serviceAuthKey}}",
+              "isEnabled": true,
+              "description": ""
             }
           ],
           "queryParams": [],
@@ -111,13 +114,15 @@
       "data": {
         "type": "http",
         "request": {
-          "url": "http://localhost:8083/system/processamento/videos/00000000-0000-4000-8000-000000000001/zip?userId=00000000-0000-4000-8000-000000000002",
+          "url": "{{processamentoBaseUrl}}/system/processamento/videos/{{videoId}}/zip?userId={{userId}}",
           "method": "GET",
           "headers": [
             {
+              "id": 1,
               "key": "X-Service-Key",
-              "value": "local-service-auth-key",
-              "isDisabled": false
+              "value": "{{serviceAuthKey}}",
+              "isEnabled": true,
+              "description": ""
             }
           ],
           "queryParams": [],
@@ -142,27 +147,32 @@
       "data": {
         "type": "http",
         "request": {
-          "url": "http://localhost:8083/system/processamento/videos/00000000-0000-4000-8000-000000000001/cancelamentos",
+          "url": "{{processamentoBaseUrl}}/system/processamento/videos/{{videoId}}/cancelamentos",
           "method": "POST",
           "headers": [
             {
+              "id": 1,
               "key": "X-Service-Key",
-              "value": "local-service-auth-key",
-              "isDisabled": false
+              "value": "{{serviceAuthKey}}",
+              "isEnabled": true,
+              "description": ""
             },
             {
+              "id": 2,
               "key": "Content-Type",
               "value": "application/json",
-              "isDisabled": false
+              "isEnabled": true,
+              "description": ""
             }
           ],
           "queryParams": [],
           "pathVariables": [],
           "body": {
-            "contentType": "application/json",
-            "body": "{\n  \"videoId\": \"00000000-0000-4000-8000-000000000001\",\n  \"userId\": \"00000000-0000-4000-8000-000000000002\"\n}"
+            "contentType": "raw",
+            "raw": "{\n  \"videoId\": \"{{videoId}}\",\n  \"userId\": \"{{userId}}\"\n}",
+            "rawContentType": "application/json"
           },
-          "contentType": "application/json"
+          "contentType": "raw"
         },
         "auth": {
           "type": "inherit"
@@ -170,5 +180,7 @@
       },
       "rank": "a2"
     }
-  ]
+  ],
+  "environments": [],
+  "packages": []
 }
