@@ -53,7 +53,7 @@ Frames removidos ao concluir o ciclo (RF19); zip permanece 7 dias após sucesso 
 - **Amostragem (RF22):** passo fixo **30** frames na fonte (`0`, `30`, `60`, … até cobrir `TotalFrames`). Não é env; não é triagem.
 - **Checkpoint:** com que frequência o worker **commita** no Postgres após puts no frio — `Checkpoint__EveryNFrames` (default `1`). Independente do passo RF22.
 - **Claim atômico (Parte 3 — obrigatório):** `UPDATE … WHERE` lease livre/expirado (ou `SELECT FOR UPDATE`) para dois pods não claimarem o mesmo `Enfileirado`. Lock/atualização atômica; o método de domínio sozinho não serializa processos.
-- **Handoff:** contrato do evento precisará carregar `totalFrames` (e `signedReadUrl` já existente) — ajuste de catálogo/`upload` nas partes seguintes.
+- **Handoff:** contrato do evento carrega `totalFrames` (e `signedReadUrl` já existente) — catálogo + `upload` na Parte 2.
 
 ## Outbox
 
