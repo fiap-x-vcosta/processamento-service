@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Domain.Entities;
 using Infrastructure.Database;
 using IntegrationTests.Infrastructure;
@@ -23,10 +24,9 @@ public sealed class SystemApiTests(CustomWebApplicationFactory factory)
         var response = await client.GetAsync($"/system/processamento/videos/{videoId}/progresso");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        var body = await response.Content.ReadFromJsonAsync<ProgressoDto>();
-        Assert.NotNull(body);
-        Assert.Equal(videoId, body.VideoId);
-        Assert.Equal(300, body.TotalFrames);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(videoId, body.GetProperty("videoId").GetGuid());
+        Assert.Equal(300, body.GetProperty("totalFrames").GetInt32());
     }
 
     [Fact]
@@ -60,12 +60,5 @@ public sealed class SystemApiTests(CustomWebApplicationFactory factory)
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         db.Processamentos.Add(Processamento.Criar(videoId, userId, totalFrames, "https://signed.read", DateTimeOffset.UtcNow));
         await db.SaveChangesAsync();
-    }
-
-    private sealed class ProgressoDto
-    {
-        public Guid VideoId { get; set; }
-
-        public int TotalFrames { get; set; }
     }
 }

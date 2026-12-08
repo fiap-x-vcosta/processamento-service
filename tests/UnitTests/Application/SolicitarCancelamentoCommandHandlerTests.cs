@@ -29,7 +29,7 @@ public sealed class SolicitarCancelamentoCommandHandlerTests
 
         var factory = new Mock<IProcessamentoEventFactory>();
         factory.Setup(f => f.CancelamentoSolicitado(entity, It.IsAny<DateTimeOffset>()))
-            .Returns((Processamento p, DateTimeOffset at) =>
+            .Returns((Processamento _, DateTimeOffset at) =>
                 OutboxMessage.Create(Guid.NewGuid(), "cancelamento-solicitado", 1, at, "{}"));
 
         var uow = new Mock<IUnitOfWork>();

@@ -60,3 +60,30 @@ cp .env.example .env
 docker compose --profile app up -d --build
 curl -fsS http://localhost:8083/processamento/health
 ```
+
+## Kubernetes
+
+- Namespace `fiap-x`; Service ClusterIP `processamento-api`; Workload Identity KSA→GSA `processamento-service@fiap-x-vcosta.iam.gserviceaccount.com`
+- Dois Deployments, **mesma imagem** `processamento-service`:
+  - `processamento-api` — SystemApi + migrate (`Hosting__RunWorkers=false`)
+  - `processamento-worker` — claim/FFmpeg/outbox/inbox (`Hosting__RunWorkers=true`, sem migrate)
+- Sidecars: Cloud SQL Auth Proxy (privado) + Datadog agent
+- **Sem** `HTTPRoute` / `HealthCheckPolicy` — API só interna (entrada pública = `/bff`)
+- Deploy manual (`workflow_dispatch`) sincroniza Secret a partir de org secrets + SM `processamento-service-app-config`; aplica os dois Deployments; smoke `in-cluster` no health da API
+- Orquestração canônica da janela = e2e `demo-up` / `demo-down`
+
+## Infra GCP (Terraform)
+
+- Cloud SQL Postgres 16 privada (`db-f1-micro`, ZONAL, backups off); database/usuário `processamento`
+- Bucket Standard (ADR 001): `fiap-x-processamento-frames` (frio) + access logs; IAM `objectUser` + `serviceAccountTokenCreator` na SA `processamento-service`
+- Pub/Sub: publisher em `processamento-video-atualizado` e `cancelamento-solicitado`; subscriptions `processamento-upload-video-atualizado` e `processamento-cancelamento-solicitado` + DLQs (tópicos sobem com [`infra-events`](https://github.com/fiap-x-vcosta/infra-events))
+- Secret Manager `processamento-service-app-config` (JSON): `ConnectionStrings__DefaultConnection` (`Host=127.0.0.1` via Cloud SQL Auth Proxy)
+- Apply/destroy: workflows manuais `tf-apply` / `tf-destroy` (custo; destruir após validar)
+- Deploy GKE + smoke canônico: orquestração e2e
+
+```bash
+cd terraform
+terraform fmt -check
+terraform init -backend=false
+terraform validate
+```

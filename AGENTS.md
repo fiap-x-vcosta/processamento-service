@@ -45,4 +45,9 @@ dotnet test tests/UnitTests/UnitTests.csproj -c Release \
  /p:ThresholdType=line%2Cbranch \
  /p:ThresholdStat=minimum
 dotnet test tests/IntegrationTests/IntegrationTests.csproj -c Release
+
+cd terraform
+terraform fmt -check
+terraform init -backend=false
+terraform validate
 ```
