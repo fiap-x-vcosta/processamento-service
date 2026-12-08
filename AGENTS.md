@@ -37,11 +37,12 @@ export NUGET_AUTH_TOKEN=… # PAT read:packages (GitHub Packages) — quando Inf
 dotnet restore processamento-service.sln
 dotnet build processamento-service.sln -c Release
 dotnet test tests/UnitTests/UnitTests.csproj -c Release \
-  /p:CollectCoverage=true \
-  /p:CoverletOutputFormat=cobertura \
-  /p:Include=[Domain]*%2c[Application]* \
-  /p:Threshold=80 \
-  /p:ThresholdType=line%2Cbranch \
-  /p:ThresholdStat=minimum
+ /p:CollectCoverage=true \
+ /p:CoverletOutputFormat=cobertura \
+ /p:Include=[Domain]*%2c[Application]*%2c[Infrastructure]*%2c[Api]* \
+ /p:ExcludeByFile=**/Program.cs%2c**/ServiceCollectionExtensions.cs%2c**/WebApplicationExtensions.cs%2c**/Migrations/**/*.cs%2c**/GcsObjectStorage.cs%2c**/OutboxRelayHostedService.cs%2c**/AppDbContextFactory.cs \
+ /p:Threshold=80 \
+ /p:ThresholdType=line%2Cbranch \
+ /p:ThresholdStat=minimum
 dotnet test tests/IntegrationTests/IntegrationTests.csproj -c Release
 ```

@@ -22,22 +22,40 @@ Canon de produto: [`docs`](https://github.com/fiap-x-vcosta/docs).
 |------|--------|
 | `src/Domain` | `Processamento`, lease/checkpoint, outbox/inbox, amostragem |
 | `src/Application` | UseCases MediatR + options (`CheckpointOptions`) |
-| `src/Infrastructure` | EF, storage, FFmpeg, Pub/Sub (próximas entregas) |
-| `src/Api` | Controllers `SystemApi/` + health |
+| `src/Infrastructure` | EF, GCS, outbox relay, Pub/Sub |
+| `src/Api` | Controllers `SystemApi/` (progresso, zip, cancelamento) + health |
 | `docs/modelo-de-dados.md` | ER do serviço |
+| `docs/requestly/` | Collection SystemApi local (sem environments) |
+| `docker-compose.yml` | Postgres + fake-gcs + Pub/Sub + api/worker |
 | `tests/UnitTests` | Gate Coverlet ≥ 80% line/branch |
-| `tests/IntegrationTests` | HTTP + Testcontainers (próximas entregas) |
+| `tests/IntegrationTests` | HTTP + Testcontainers |
+
+## SystemApi
+
+- `GET /system/processamento/videos/{videoId}/progresso` — progresso canônico
+- `GET /system/processamento/videos/{videoId}/zip?userId=` — URL assinada do zip (só sucesso + dono)
+- `POST /system/processamento/videos/{videoId}/cancelamentos` — body `{ videoId, userId }` → outbox `cancelamento-solicitado`
+- Auth: header `X-Service-Key` (`ServiceAuth:Key`)
+- Sem GET frame/thumbs
 
 ## Comandos
 
 ```bash
+export NUGET_AUTH_TOKEN=… # PAT read:packages (GitHub Packages)
 dotnet restore processamento-service.sln
 dotnet build processamento-service.sln -c Release
 dotnet test tests/UnitTests/UnitTests.csproj -c Release \
   /p:CollectCoverage=true \
   /p:CoverletOutputFormat=cobertura \
-  /p:Include=[Domain]*%2c[Application]* \
+  /p:Include=[Domain]*%2c[Application]*%2c[Infrastructure]*%2c[Api]* \
+  /p:ExcludeByFile=**/Program.cs%2c**/ServiceCollectionExtensions.cs%2c**/WebApplicationExtensions.cs%2c**/Migrations/**/*.cs%2c**/GcsObjectStorage.cs%2c**/OutboxRelayHostedService.cs%2c**/AppDbContextFactory.cs \
   /p:Threshold=80 \
   /p:ThresholdType=line%2Cbranch \
   /p:ThresholdStat=minimum
+dotnet test tests/IntegrationTests/IntegrationTests.csproj -c Release
+
+cp .env.example .env
+# preencher NUGET_AUTH_TOKEN
+docker compose --profile app up -d --build
+curl -fsS http://localhost:8083/processamento/health
 ```

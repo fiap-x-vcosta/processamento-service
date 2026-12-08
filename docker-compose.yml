@@ -1,0 +1,160 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB is required}
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER is required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+    ports:
+      - "5434:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:?POSTGRES_USER is required}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  fake-gcs:
+    image: fsouza/fake-gcs-server:1.52.2
+    command: ["-scheme", "http", "-port", "4443", "-external-url", "http://fake-gcs:4443"]
+    ports:
+      - "4444:4443"
+
+  gcs-init:
+    image: curlimages/curl:8.12.1
+    depends_on:
+      - fake-gcs
+    restart: "no"
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        for i in 1 2 3 4 5 6 7 8 9 10; do
+          curl -sf "http://fake-gcs:4443/storage/v1/b" && break
+          sleep 1
+        done
+        curl -sf -X POST "http://fake-gcs:4443/storage/v1/b?project=local" \
+          -H "Content-Type: application/json" \
+          -d '{"name":"fiap-x-processamento-frames"}' || true
+
+  pubsub:
+    image: gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators
+    command: >
+      gcloud beta emulators pubsub start
+      --host-port=0.0.0.0:8085
+      --project=${PUBSUB_PROJECT_ID:-local}
+    ports:
+      - "8086:8085"
+
+  pubsub-init:
+    image: curlimages/curl:8.12.1
+    depends_on:
+      - pubsub
+    environment:
+      PUBSUB_EMULATOR_HOST: pubsub:8085
+      PUBSUB_PROJECT_ID: ${PUBSUB_PROJECT_ID:-local}
+    restart: "no"
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        HOST="$${PUBSUB_EMULATOR_HOST}"
+        PROJECT="$${PUBSUB_PROJECT_ID}"
+        BASE="http://$${HOST}/v1/projects/$${PROJECT}"
+        echo "Waiting for Pub/Sub emulator at $${HOST}..."
+        i=0
+        while [ "$$i" -lt 60 ]; do
+          curl -fsS "$${BASE}/topics" >/dev/null 2>&1 && break
+          i=$$((i + 1))
+          sleep 1
+        done
+        curl -fsS "$${BASE}/topics" >/dev/null
+        create_topic() {
+          code="$$(curl -s -o /dev/null -w '%{http_code}' -X PUT "$${BASE}/topics/$$1" || true)"
+          case "$$code" in 200|409) ;; *) echo "failed topic $$1: HTTP $$code" >&2; exit 1 ;; esac
+        }
+        create_subscription() {
+          code="$$(curl -s -o /dev/null -w '%{http_code}' -X PUT "$${BASE}/subscriptions/$$1" \
+            -H "Content-Type: application/json" \
+            -d "{\"topic\":\"projects/$${PROJECT}/topics/$$2\"}" || true)"
+          case "$$code" in 200|409) ;; *) echo "failed sub $$1: HTTP $$code" >&2; exit 1 ;; esac
+        }
+        for topic in upload-video-atualizado processamento-video-atualizado cancelamento-solicitado; do
+          create_topic "$$topic"
+        done
+        create_subscription "processamento-cancelamento-solicitado" "cancelamento-solicitado"
+        create_subscription "debug-cancelamento-solicitado" "cancelamento-solicitado"
+        echo "Pub/Sub emulator topics and subscriptions ready."
+
+  api:
+    profiles:
+      - app
+    build:
+      context: .
+      secrets:
+        - nuget_token
+    ports:
+      - "8083:8080"
+    environment: &app-env
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:?ASPNETCORE_ENVIRONMENT is required}
+      ConnectionStrings__DefaultConnection: Host=db;Database=${POSTGRES_DB:?POSTGRES_DB is required};Username=${POSTGRES_USER:?POSTGRES_USER is required};Password=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required};Maximum Pool Size=15
+      ServiceAuth__Key: ${SERVICE_AUTH_KEY:?SERVICE_AUTH_KEY is required}
+      Storage__UseInMemory: "false"
+      Storage__EmulatorHost: http://fake-gcs:4443
+      Storage__FramesBucket: fiap-x-processamento-frames
+      PubSub__UseInMemory: "false"
+      PubSub__ProjectId: ${PUBSUB_PROJECT_ID:-local}
+      PUBSUB_EMULATOR_HOST: pubsub:8085
+      Hosting__RunWorkers: "false"
+      Hosting__MigrateOnStartup: "true"
+      Checkpoint__EveryNFrames: "10"
+      STORAGE_EMULATOR_HOST: fake-gcs:4443
+      DD_SERVICE: processamento-service
+      DD_ENV: local
+      DD_LOGS_INJECTION: "true"
+      DD_API_KEY: ${DD_API_KEY:-}
+      DD_SITE: ${DD_SITE:-datadoghq.com}
+      DD_AGENT_HOST: ${DD_AGENT_HOST:-127.0.0.1}
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/processamento/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    depends_on:
+      db:
+        condition: service_healthy
+      gcs-init:
+        condition: service_completed_successfully
+      pubsub-init:
+        condition: service_completed_successfully
+
+  worker:
+    profiles:
+      - app
+    build:
+      context: .
+      secrets:
+        - nuget_token
+    environment:
+      <<: *app-env
+      Hosting__RunWorkers: "true"
+      Hosting__MigrateOnStartup: "false"
+      DD_SERVICE: processamento-worker
+    depends_on:
+      db:
+        condition: service_healthy
+      gcs-init:
+        condition: service_completed_successfully
+      pubsub-init:
+        condition: service_completed_successfully
+      api:
+        condition: service_healthy
+
+secrets:
+  nuget_token:
+    environment: NUGET_AUTH_TOKEN
+
+volumes:
+  postgres_data:
