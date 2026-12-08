@@ -48,7 +48,7 @@ public sealed class ProcessamentoVideosController(IMediator mediator) : Controll
         });
     }
 
-    [HttpPost("{videoId:guid}/cancelamentos")]
+    [HttpPost("{videoId:guid}/cancelamento")]
     public async Task<IActionResult> SolicitarCancelamento(
         Guid videoId,
         [FromBody] CancelamentoRequest request,

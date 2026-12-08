@@ -147,7 +147,7 @@
       "data": {
         "type": "http",
         "request": {
-          "url": "{{processamentoBaseUrl}}/system/processamento/videos/{{videoId}}/cancelamentos",
+          "url": "{{processamentoBaseUrl}}/system/processamento/videos/{{videoId}}/cancelamento",
           "method": "POST",
           "headers": [
             {

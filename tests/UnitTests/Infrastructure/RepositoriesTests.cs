@@ -25,6 +25,15 @@ public sealed class RepositoriesTests
     }
 
     [Fact]
+    public async Task ProcessamentoRepository_GetStatusAsync_VideoInexistente_RetornaNull()
+    {
+        await using var db = CreateDb();
+        var repo = new ProcessamentoRepository(db);
+
+        Assert.Null(await repo.GetStatusAsync(Guid.NewGuid()));
+    }
+
+    [Fact]
     public async Task OutboxRepository_ListaNaoPublicados()
     {
         await using var db = CreateDb();
