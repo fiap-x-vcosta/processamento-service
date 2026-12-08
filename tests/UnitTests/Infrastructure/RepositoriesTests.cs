@@ -1,4 +1,5 @@
 using Domain.Entities;
+using Domain.Enums;
 using Infrastructure.Database;
 using Infrastructure.Database.Repositories;
 using Microsoft.EntityFrameworkCore;
@@ -20,6 +21,7 @@ public sealed class RepositoriesTests
         var loaded = await repo.GetByVideoIdAsync(entity.VideoId);
         Assert.NotNull(loaded);
         Assert.Equal(120, loaded.TotalFrames);
+        Assert.Equal(StatusProcessamento.Enfileirado, await repo.GetStatusAsync(entity.VideoId));
     }
 
     [Fact]

@@ -233,7 +233,7 @@ public sealed class Processamento
 
     public void MarcarSucesso(DateTimeOffset agora)
     {
-        EnsureStatus(StatusProcessamento.Processando, StatusProcessamento.CancelamentoSolicitado);
+        EnsureStatus(StatusProcessamento.Processando);
 
         if (!ExtracaoCompleta)
         {

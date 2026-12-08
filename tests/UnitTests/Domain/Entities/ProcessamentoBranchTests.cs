@@ -89,6 +89,16 @@ public sealed class ProcessamentoBranchTests
     }
 
     [Fact]
+    public void MarcarSucesso_ComCancelamentoSolicitado_Lanca()
+    {
+        var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 30, "https://signed.read", Agora);
+        proc.ConfirmarFrameFonte(0, Agora);
+        proc.SolicitarCancelamento(Agora);
+
+        Assert.Throws<BusinessRuleException>(() => proc.MarcarSucesso(Agora));
+    }
+
+    [Fact]
     public void ConfirmarFrameFonte_IndiceMaiorOuIgualAoTotal_Lanca()
     {
         var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 10, "https://signed.read", Agora);
