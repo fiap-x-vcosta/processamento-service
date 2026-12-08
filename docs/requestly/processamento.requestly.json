@@ -1,0 +1,174 @@
+{
+  "meta": {
+    "version": "1.1.0",
+    "exportedAt": "2026-12-08T00:00:00.000Z",
+    "exportedUsing": "Requestly API Client"
+  },
+  "records": [
+    {
+      "id": "c1000001-0000-4000-8000-000000000001",
+      "name": "processamento-service",
+      "type": "collection",
+      "parentId": null,
+      "deleted": false,
+      "data": {
+        "auth": {
+          "type": "inherit"
+        }
+      },
+      "rank": "a0",
+      "description": "SystemApi local. Base: http://localhost:8083. Header X-Service-Key = local-service-auth-key. Sem environments neste arquivo."
+    },
+    {
+      "id": "c1000001-0000-4000-8000-000000000010",
+      "name": "01-health",
+      "type": "collection",
+      "parentId": "c1000001-0000-4000-8000-000000000001",
+      "deleted": false,
+      "data": {
+        "auth": {
+          "type": "inherit"
+        }
+      },
+      "rank": "a0"
+    },
+    {
+      "id": "c1000001-0000-4000-8000-000000000011",
+      "name": "health",
+      "type": "api",
+      "parentId": "c1000001-0000-4000-8000-000000000010",
+      "deleted": false,
+      "data": {
+        "type": "http",
+        "request": {
+          "url": "http://localhost:8083/processamento/health",
+          "method": "GET",
+          "headers": [],
+          "queryParams": [],
+          "pathVariables": [],
+          "body": {
+            "contentType": "none"
+          },
+          "contentType": "none"
+        },
+        "auth": {
+          "type": "inherit"
+        }
+      },
+      "rank": "a0"
+    },
+    {
+      "id": "c1000001-0000-4000-8000-000000000020",
+      "name": "02-system",
+      "type": "collection",
+      "parentId": "c1000001-0000-4000-8000-000000000001",
+      "deleted": false,
+      "data": {
+        "auth": {
+          "type": "inherit"
+        }
+      },
+      "rank": "a1",
+      "description": "Rotas SystemApi. Substitua videoId/userId por registros seedados no Postgres local."
+    },
+    {
+      "id": "c1000001-0000-4000-8000-000000000021",
+      "name": "GET progresso",
+      "type": "api",
+      "parentId": "c1000001-0000-4000-8000-000000000020",
+      "deleted": false,
+      "data": {
+        "type": "http",
+        "request": {
+          "url": "http://localhost:8083/system/processamento/videos/00000000-0000-4000-8000-000000000001/progresso",
+          "method": "GET",
+          "headers": [
+            {
+              "key": "X-Service-Key",
+              "value": "local-service-auth-key",
+              "isDisabled": false
+            }
+          ],
+          "queryParams": [],
+          "pathVariables": [],
+          "body": {
+            "contentType": "none"
+          },
+          "contentType": "none"
+        },
+        "auth": {
+          "type": "inherit"
+        }
+      },
+      "rank": "a0"
+    },
+    {
+      "id": "c1000001-0000-4000-8000-000000000022",
+      "name": "GET zip",
+      "type": "api",
+      "parentId": "c1000001-0000-4000-8000-000000000020",
+      "deleted": false,
+      "data": {
+        "type": "http",
+        "request": {
+          "url": "http://localhost:8083/system/processamento/videos/00000000-0000-4000-8000-000000000001/zip?userId=00000000-0000-4000-8000-000000000002",
+          "method": "GET",
+          "headers": [
+            {
+              "key": "X-Service-Key",
+              "value": "local-service-auth-key",
+              "isDisabled": false
+            }
+          ],
+          "queryParams": [],
+          "pathVariables": [],
+          "body": {
+            "contentType": "none"
+          },
+          "contentType": "none"
+        },
+        "auth": {
+          "type": "inherit"
+        }
+      },
+      "rank": "a1"
+    },
+    {
+      "id": "c1000001-0000-4000-8000-000000000023",
+      "name": "POST cancelamento",
+      "type": "api",
+      "parentId": "c1000001-0000-4000-8000-000000000020",
+      "deleted": false,
+      "data": {
+        "type": "http",
+        "request": {
+          "url": "http://localhost:8083/system/processamento/videos/00000000-0000-4000-8000-000000000001/cancelamentos",
+          "method": "POST",
+          "headers": [
+            {
+              "key": "X-Service-Key",
+              "value": "local-service-auth-key",
+              "isDisabled": false
+            },
+            {
+              "key": "Content-Type",
+              "value": "application/json",
+              "isDisabled": false
+            }
+          ],
+          "queryParams": [],
+          "pathVariables": [],
+          "body": {
+            "contentType": "application/json",
+            "body": "{\n  \"videoId\": \"00000000-0000-4000-8000-000000000001\",\n  \"userId\": \"00000000-0000-4000-8000-000000000002\"\n}"
+          },
+          "contentType": "application/json"
+        },
+        "auth": {
+          "type": "inherit"
+        }
+      },
+      "rank": "a2"
+    }
+  ]
+}

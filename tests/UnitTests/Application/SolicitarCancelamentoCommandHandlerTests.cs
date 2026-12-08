@@ -1,0 +1,91 @@
+using Application.Abstractions.Messaging;
+using Application.Abstractions.Persistence;
+using Application.UseCases.Processamento.Commands.SolicitarCancelamento;
+using Domain.Entities;
+using Domain.Enums;
+using Domain.Exceptions;
+using Moq;
+
+namespace UnitTests.Application;
+
+public sealed class SolicitarCancelamentoCommandHandlerTests
+{
+    [Fact]
+    public async Task Handle_SolicitaEPublicaOutbox()
+    {
+        var agora = DateTimeOffset.UtcNow;
+        var userId = Guid.NewGuid();
+        var entity = Processamento.Criar(Guid.NewGuid(), userId, 100, agora);
+        OutboxMessage? captured = null;
+
+        var repo = new Mock<IProcessamentoRepository>();
+        repo.Setup(r => r.GetByVideoIdAsync(entity.VideoId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(entity);
+
+        var outbox = new Mock<IOutboxRepository>();
+        outbox.Setup(o => o.AddAsync(It.IsAny<OutboxMessage>(), It.IsAny<CancellationToken>()))
+            .Callback<OutboxMessage, CancellationToken>((m, _) => captured = m)
+            .Returns(Task.CompletedTask);
+
+        var factory = new Mock<IProcessamentoEventFactory>();
+        factory.Setup(f => f.CancelamentoSolicitado(entity, It.IsAny<DateTimeOffset>()))
+            .Returns((Processamento p, DateTimeOffset at) =>
+                OutboxMessage.Create(Guid.NewGuid(), "cancelamento-solicitado", 1, at, "{}"));
+
+        var uow = new Mock<IUnitOfWork>();
+        uow.Setup(u => u.SaveChangesAsync(It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+
+        var handler = new SolicitarCancelamentoCommandHandler(
+            repo.Object,
+            outbox.Object,
+            factory.Object,
+            uow.Object);
+
+        await handler.Handle(
+            new SolicitarCancelamentoCommand { VideoId = entity.VideoId, UserId = userId },
+            CancellationToken.None);
+
+        Assert.Equal(StatusProcessamento.CancelamentoSolicitado, entity.Status);
+        Assert.NotNull(captured);
+        uow.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_UserIdDivergente_NotFound()
+    {
+        var entity = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 100, DateTimeOffset.UtcNow);
+        var repo = new Mock<IProcessamentoRepository>();
+        repo.Setup(r => r.GetByVideoIdAsync(entity.VideoId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(entity);
+
+        var handler = new SolicitarCancelamentoCommandHandler(
+            repo.Object,
+            Mock.Of<IOutboxRepository>(),
+            Mock.Of<IProcessamentoEventFactory>(),
+            Mock.Of<IUnitOfWork>());
+
+        await Assert.ThrowsAsync<DomainNotFoundException>(() =>
+            handler.Handle(
+                new SolicitarCancelamentoCommand { VideoId = entity.VideoId, UserId = Guid.NewGuid() },
+                CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Handle_NaoEncontrado_Lanca()
+    {
+        var repo = new Mock<IProcessamentoRepository>();
+        repo.Setup(r => r.GetByVideoIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Processamento?)null);
+
+        var handler = new SolicitarCancelamentoCommandHandler(
+            repo.Object,
+            Mock.Of<IOutboxRepository>(),
+            Mock.Of<IProcessamentoEventFactory>(),
+            Mock.Of<IUnitOfWork>());
+
+        await Assert.ThrowsAsync<DomainNotFoundException>(() =>
+            handler.Handle(
+                new SolicitarCancelamentoCommand { VideoId = Guid.NewGuid(), UserId = Guid.NewGuid() },
+                CancellationToken.None));
+    }
+}
