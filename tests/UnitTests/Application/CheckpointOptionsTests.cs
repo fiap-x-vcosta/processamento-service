@@ -5,11 +5,11 @@ namespace UnitTests.Application;
 public sealed class CheckpointOptionsTests
 {
     [Fact]
-    public void Default_EveryNFrames_EhDez()
+    public void Default_EveryNFrames_EhUm()
     {
         var options = new CheckpointOptions();
 
-        Assert.Equal(10, options.EveryNFrames);
+        Assert.Equal(1, options.EveryNFrames);
         Assert.Equal("Checkpoint", CheckpointOptions.SectionName);
     }
 }

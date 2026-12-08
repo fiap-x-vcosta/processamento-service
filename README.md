@@ -11,7 +11,7 @@ Canon de produto: [`docs`](https://github.com/fiap-x-vcosta/docs).
 - Bucket próprio frio `fiap-x-processamento-frames` (frames + zip) — [ADR 001](https://github.com/fiap-x-vcosta/docs/blob/main/adrs/001-storage-multi-tier.md)
 - Outbox/inbox ([ADR 003](https://github.com/fiap-x-vcosta/docs/blob/main/adrs/003-outbox-inbox.md))
 - Amostragem RF22: índices `0`, `30`, `60`, … na fonte; `TotalFrames` vem do upload (sem ffprobe neste serviço)
-- Checkpoint: `Checkpoint__EveryNFrames` (default `10` amostras entre commits)
+- Checkpoint configurável: `Checkpoint__EveryNFrames` (default `1`)
 - **Sem** thumbs de catálogo e **sem** GET frame — thumbs só em `upload`
 - **Sem smoke próprio** — smoke via e2e
 - **Sem HTTPRoute público** — acesso via `bff` / chamadas internas

@@ -4,5 +4,5 @@ public sealed class CheckpointOptions
 {
     public const string SectionName = "Checkpoint";
 
-    public int EveryNFrames { get; set; } = 10;
+    public int EveryNFrames { get; set; } = 1;
 }
