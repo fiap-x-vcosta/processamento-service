@@ -6,7 +6,7 @@ namespace Domain.Entities;
 
 public sealed class Processamento
 {
-    public const int NenhumFrameConfirmado = -1;
+    public const int NenhumFrameProcessado = -1;
 
     public Guid VideoId { get; private set; }
 
@@ -14,9 +14,9 @@ public sealed class Processamento
 
     public StatusProcessamento Status { get; private set; }
 
-    public int? TotalFramesEstimado { get; private set; }
+    public int TotalFramesFonte { get; private set; }
 
-    public int UltimoFrameConfirmado { get; private set; }
+    public int UltimoFrameProcessado { get; private set; }
 
     public int Tentativas { get; private set; }
 
@@ -32,14 +32,38 @@ public sealed class Processamento
 
     public string ZipObjectKey => MidiaObjectKeys.Zip(VideoId);
 
-    public int FramesConfirmados =>
-        UltimoFrameConfirmado < 0 ? 0 : UltimoFrameConfirmado + 1;
+    public int ProximoFrameFonte =>
+        UltimoFrameProcessado < 0
+            ? 0
+            : UltimoFrameProcessado + AmostragemFrames.FramesFontePorFrameExtraido;
+
+    public bool ExtracaoCompleta =>
+        UltimoFrameProcessado >= 0 && ProximoFrameFonte >= TotalFramesFonte;
+
+    public int ProgressoPercentual
+    {
+        get
+        {
+            if (TotalFramesFonte <= 0 || UltimoFrameProcessado < 0)
+            {
+                return 0;
+            }
+
+            var feito = UltimoFrameProcessado + 1;
+            var pct = feito * 100L / TotalFramesFonte;
+            return pct >= 100 || ExtracaoCompleta ? 100 : (int)pct;
+        }
+    }
 
     private Processamento()
     {
     }
 
-    public static Processamento Criar(Guid videoId, Guid userId, DateTimeOffset agora)
+    public static Processamento Criar(
+        Guid videoId,
+        Guid userId,
+        int totalFramesFonte,
+        DateTimeOffset agora)
     {
         if (videoId == Guid.Empty)
         {
@@ -51,13 +75,15 @@ public sealed class Processamento
             throw new ArgumentException("UserId inválido.", nameof(userId));
         }
 
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(totalFramesFonte);
+
         return new Processamento
         {
             VideoId = videoId,
             UserId = userId,
             Status = StatusProcessamento.Enfileirado,
-            TotalFramesEstimado = null,
-            UltimoFrameConfirmado = NenhumFrameConfirmado,
+            TotalFramesFonte = totalFramesFonte,
+            UltimoFrameProcessado = NenhumFrameProcessado,
             Tentativas = 0,
             DonoDoLease = null,
             ValidoAte = null,
@@ -67,7 +93,7 @@ public sealed class Processamento
         };
     }
 
-    public string FrameObjectKey(int indice) => MidiaObjectKeys.Frame(VideoId, indice);
+    public string FrameObjectKey(int indiceFonte) => MidiaObjectKeys.Frame(VideoId, indiceFonte);
 
     public bool EstaTerminal() =>
         Status is StatusProcessamento.Sucesso
@@ -150,46 +176,43 @@ public sealed class Processamento
         AtualizadoEm = agora;
     }
 
-    public void DefinirTotalFramesEstimado(int total, DateTimeOffset agora)
+    public void ConfirmarFrameFonte(int indiceFonte, DateTimeOffset agora)
     {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(total);
+        ArgumentOutOfRangeException.ThrowIfNegative(indiceFonte);
         EnsureNaoTerminal();
-        TotalFramesEstimado = total;
-        AtualizadoEm = agora;
-    }
 
-    public void ConfirmarFrame(int indice, DateTimeOffset agora)
-    {
-        ArgumentOutOfRangeException.ThrowIfNegative(indice);
-        EnsureNaoTerminal();
+        if (indiceFonte >= TotalFramesFonte)
+        {
+            throw new BusinessRuleException(
+                $"Índice {indiceFonte} fora de TotalFramesFonte ({TotalFramesFonte}).");
+        }
+
+        var esperado = ProximoFrameFonte;
+        if (indiceFonte != esperado)
+        {
+            throw new BusinessRuleException(
+                $"Frame fonte esperado {esperado}, recebido {indiceFonte}.");
+        }
 
         if (Status is StatusProcessamento.Enfileirado)
         {
-            if (indice != 0)
+            if (indiceFonte != 0)
             {
                 throw new BusinessRuleException(
-                    "O primeiro frame confirmado deve ser o índice 0.");
+                    "O primeiro frame processado deve ser o índice 0 da fonte.");
             }
 
             Status = StatusProcessamento.Processando;
             MotivoFalha = null;
-            UltimoFrameConfirmado = 0;
-            AtualizadoEm = agora;
-            return;
         }
-
-        EnsureStatus(
-            StatusProcessamento.Processando,
-            StatusProcessamento.CancelamentoSolicitado);
-
-        var esperado = UltimoFrameConfirmado + 1;
-        if (indice != esperado)
+        else
         {
-            throw new BusinessRuleException(
-                $"Frame esperado {esperado}, recebido {indice}.");
+            EnsureStatus(
+                StatusProcessamento.Processando,
+                StatusProcessamento.CancelamentoSolicitado);
         }
 
-        UltimoFrameConfirmado = indice;
+        UltimoFrameProcessado = indiceFonte;
         AtualizadoEm = agora;
     }
 
@@ -204,9 +227,9 @@ public sealed class Processamento
     {
         EnsureStatus(StatusProcessamento.Processando, StatusProcessamento.CancelamentoSolicitado);
 
-        if (TotalFramesEstimado is null || FramesConfirmados < TotalFramesEstimado.Value)
+        if (!ExtracaoCompleta)
         {
-            throw new BusinessRuleException("Sucesso exige todos os frames confirmados.");
+            throw new BusinessRuleException("Sucesso exige cobertura da amostragem na fonte.");
         }
 
         Status = StatusProcessamento.Sucesso;

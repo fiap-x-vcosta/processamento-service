@@ -11,7 +11,7 @@ public sealed class ProcessamentoBranchTests
     [Fact]
     public void PodeClaimLease_EmTerminal_False()
     {
-        var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), Agora);
+        var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 50, Agora);
         proc.MarcarFalha("x", Agora);
 
         Assert.False(proc.PodeClaimLease("worker-a", Agora));
@@ -20,7 +20,7 @@ public sealed class ProcessamentoBranchTests
     [Fact]
     public void PodeClaimLease_MesmoOwnerComLeaseAtivo_True()
     {
-        var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), Agora);
+        var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 50, Agora);
         proc.TentarClaimLease("worker-a", Agora, Agora.AddMinutes(1));
 
         Assert.True(proc.PodeClaimLease("worker-a", Agora));
@@ -30,7 +30,7 @@ public sealed class ProcessamentoBranchTests
     [Fact]
     public void TentarClaimLease_UntilInvalido_Lanca()
     {
-        var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), Agora);
+        var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 50, Agora);
 
         Assert.Throws<ArgumentException>(() =>
             proc.TentarClaimLease("worker-a", Agora, Agora));
@@ -39,7 +39,7 @@ public sealed class ProcessamentoBranchTests
     [Fact]
     public void RenovarLease_Sucesso()
     {
-        var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), Agora);
+        var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 50, Agora);
         proc.TentarClaimLease("worker-a", Agora, Agora.AddMinutes(1));
 
         var novoUntil = Agora.AddMinutes(5);
@@ -51,7 +51,7 @@ public sealed class ProcessamentoBranchTests
     [Fact]
     public void RenovarLease_Expirado_Lanca()
     {
-        var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), Agora);
+        var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 50, Agora);
         proc.TentarClaimLease("worker-a", Agora, Agora.AddSeconds(10));
 
         var depois = Agora.AddMinutes(1);
@@ -60,9 +60,19 @@ public sealed class ProcessamentoBranchTests
     }
 
     [Fact]
+    public void RenovarLease_OutroOwner_Lanca()
+    {
+        var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 50, Agora);
+        proc.TentarClaimLease("worker-a", Agora, Agora.AddMinutes(1));
+
+        Assert.Throws<BusinessRuleException>(() =>
+            proc.RenovarLease("worker-b", Agora, Agora.AddMinutes(2)));
+    }
+
+    [Fact]
     public void RenovarLease_UntilInvalido_Lanca()
     {
-        var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), Agora);
+        var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 50, Agora);
         proc.TentarClaimLease("worker-a", Agora, Agora.AddMinutes(1));
 
         Assert.Throws<ArgumentException>(() =>
@@ -70,59 +80,56 @@ public sealed class ProcessamentoBranchTests
     }
 
     [Fact]
-    public void MarcarSucesso_SemTotal_Lanca()
+    public void MarcarSucesso_AntesDeCompletarAmostragem_Lanca()
     {
-        var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), Agora);
-        proc.ConfirmarFrame(0, Agora);
+        var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 100, Agora);
+        proc.ConfirmarFrameFonte(0, Agora);
 
         Assert.Throws<BusinessRuleException>(() => proc.MarcarSucesso(Agora));
     }
 
     [Fact]
-    public void MarcarSucesso_FramesIncompletos_Lanca()
+    public void ConfirmarFrameFonte_IndiceMaiorOuIgualAoTotal_Lanca()
     {
-        var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), Agora);
-        proc.DefinirTotalFramesEstimado(3, Agora);
-        proc.ConfirmarFrame(0, Agora);
+        var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 10, Agora);
+        proc.ConfirmarFrameFonte(0, Agora);
 
-        Assert.Throws<BusinessRuleException>(() => proc.MarcarSucesso(Agora));
+        Assert.Throws<BusinessRuleException>(() => proc.ConfirmarFrameFonte(30, Agora));
     }
 
     [Fact]
     public void MarcarFalha_MotivoVazio_Lanca()
     {
-        var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), Agora);
+        var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 50, Agora);
 
         Assert.Throws<ArgumentException>(() => proc.MarcarFalha("  ", Agora));
     }
 
     [Fact]
-    public void ConfirmarFrame_APartirDeSucesso_Lanca()
+    public void ConfirmarFrameFonte_APartirDeSucesso_Lanca()
     {
-        var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), Agora);
-        proc.DefinirTotalFramesEstimado(1, Agora);
-        proc.ConfirmarFrame(0, Agora);
+        var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 30, Agora);
+        proc.ConfirmarFrameFonte(0, Agora);
         proc.MarcarSucesso(Agora);
 
-        Assert.Throws<BusinessRuleException>(() => proc.ConfirmarFrame(1, Agora));
+        Assert.Throws<BusinessRuleException>(() => proc.ConfirmarFrameFonte(30, Agora));
     }
 
     [Fact]
     public void IncrementarTentativa_Sucesso()
     {
-        var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), Agora);
+        var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 50, Agora);
         proc.IncrementarTentativa(Agora);
         Assert.Equal(1, proc.Tentativas);
     }
 
     [Fact]
-    public void DefinirTotalFramesEstimado_EmTerminal_Lanca()
+    public void IncrementarTentativa_EmTerminal_Lanca()
     {
-        var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), Agora);
-        proc.MarcarCancelado(Agora);
+        var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 50, Agora);
+        proc.MarcarFalha("boom", Agora);
 
-        Assert.Throws<BusinessRuleException>(() =>
-            proc.DefinirTotalFramesEstimado(10, Agora));
+        Assert.Throws<BusinessRuleException>(() => proc.IncrementarTentativa(Agora));
     }
 
     [Fact]
@@ -133,27 +140,29 @@ public sealed class ProcessamentoBranchTests
     }
 
     [Fact]
-    public void EstaTerminal_Sucesso()
+    public void ReclaimAposProcessando_MantemCheckpointNaFonte()
     {
-        var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), Agora);
-        proc.DefinirTotalFramesEstimado(1, Agora);
-        proc.ConfirmarFrame(0, Agora);
-        proc.MarcarSucesso(Agora);
-
-        Assert.True(proc.EstaTerminal());
-        Assert.Equal(StatusProcessamento.Sucesso, proc.Status);
-    }
-
-    [Fact]
-    public void ReclaimAposProcessando_NaoVoltaParaEnfileirado()
-    {
-        var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), Agora);
+        var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 1000, Agora);
         proc.TentarClaimLease("worker-a", Agora, Agora.AddSeconds(10));
-        proc.ConfirmarFrame(0, Agora);
+        proc.ConfirmarFrameFonte(0, Agora);
+        proc.ConfirmarFrameFonte(30, Agora);
 
         var depois = Agora.AddMinutes(1);
         Assert.True(proc.TentarClaimLease("worker-b", depois, depois.AddMinutes(1)));
         Assert.Equal(StatusProcessamento.Processando, proc.Status);
-        Assert.Equal(0, proc.UltimoFrameConfirmado);
+        Assert.Equal(30, proc.UltimoFrameProcessado);
+        Assert.Equal(60, proc.ProximoFrameFonte);
+    }
+
+    [Fact]
+    public void VideoCurto_UmUnicoFrame_Completa()
+    {
+        var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 15, Agora);
+        proc.ConfirmarFrameFonte(0, Agora);
+
+        Assert.True(proc.ExtracaoCompleta);
+        Assert.Equal(100, proc.ProgressoPercentual);
+        proc.MarcarSucesso(Agora);
+        Assert.Equal(StatusProcessamento.Sucesso, proc.Status);
     }
 }
