@@ -1,0 +1,11 @@
+---
+description: Layout e estilo Terraform do processamento-service
+alwaysApply: true
+---
+
+# Layout e estilo (`processamento-service` / Terraform)
+
+- Root module em **`terraform/`** (não espalhar `.tf` na raiz). Um arquivo por assunto (`sql.tf`, `storage.tf`, `pubsub.tf`, …).
+- CI Terraform usa `working-directory: terraform` e pin **1.16.1**, alinhado a `fiap-x-vcosta/actions` e aos demais repos.
+- **Sem comentários narrativos** em `.tf` (o código e os nomes devem bastar). Comentário só em arquivo **placeholder vazio**.
+- Apply/destroy só via workflows manuais (`tf-apply` / `tf-destroy`); sem apply automático em push.

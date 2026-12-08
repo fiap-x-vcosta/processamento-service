@@ -1,0 +1,30 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: processamento-service
+  namespace: fiap-x
+data:
+  ASPNETCORE_ENVIRONMENT: "Production"
+  Storage__FramesBucket: "fiap-x-processamento-frames"
+  Storage__UseInMemory: "false"
+  Media__UseStub: "false"
+  PubSub__ProjectId: "fiap-x-vcosta"
+  PubSub__UseInMemory: "false"
+  Checkpoint__EveryNFrames: "10"
+  Worker__MaxAttempts: "5"
+  Worker__LeaseSeconds: "120"
+  Hosting__UploadVideoSubscriptionId: "processamento-upload-video-atualizado"
+  Hosting__CancelamentoSubscriptionId: "processamento-cancelamento-solicitado"
+  CLOUD_SQL_CONNECTION_NAME: "fiap-x-vcosta:us-central1:processamento-service-pg"
+  DD_ENV: "prod"
+  DD_AGENT_HOST: "127.0.0.1"
+  DD_TRACE_AGENT_PORT: "8126"
+  DD_LOGS_INJECTION: "true"
+  DD_RUNTIME_METRICS_ENABLED: "true"
+  DD_TRACE_SAMPLE_RATE: "1"
+  DD_SITE: "${DD_SITE}"
+  CORECLR_ENABLE_PROFILING: "1"
+  CORECLR_PROFILER: "{846F5F1C-F9AE-4B07-969E-05C26BC060D8}"
+  CORECLR_PROFILER_PATH: "/app/datadog/linux-x64/Datadog.Trace.ClrProfiler.Native.so"
+  DD_DOTNET_TRACER_HOME: "/app/datadog"
+  LD_LIBRARY_PATH: "/app/datadog/linux-x64"

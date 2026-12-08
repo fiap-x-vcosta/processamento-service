@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+  id-token: write
+  packages: read
+
+jobs:
+  dotnet:
+    uses: fiap-x-vcosta/actions/.github/workflows/ci-dotnet.yml@main
+    permissions:
+      contents: read
+      packages: read
+    with:
+      solution: processamento-service.sln
+      sonar_project_key: fiap-x-vcosta_processamento-service
+      enable_github_packages: true
+    secrets:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
+  terraform:
+    uses: fiap-x-vcosta/actions/.github/workflows/ci-terraform.yml@main
+    with:
+      run_plan: true

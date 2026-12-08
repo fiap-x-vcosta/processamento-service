@@ -1,0 +1,22 @@
+name: deploy
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    uses: fiap-x-vcosta/actions/.github/workflows/deploy.yml@main
+    with:
+      image_name: processamento-service
+      deployment_name: processamento-api
+      k8s_secret_name: processamento-service
+      smoke_url: http://processamento-api.fiap-x.svc.cluster.local/processamento/health
+      smoke_mode: in-cluster
+      app_config_sm_secret: processamento-service-app-config
+    secrets:
+      DD_API_KEY: ${{ secrets.DD_API_KEY }}
+      SERVICE_AUTH_KEY: ${{ secrets.SERVICE_AUTH_KEY }}
