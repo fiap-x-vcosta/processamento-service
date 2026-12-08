@@ -1,0 +1,12 @@
+---
+description: Padrões de teste — AAA, cobertura 80%, Testcontainers, audiência
+alwaysApply: true
+---
+
+# Testes (`processamento-service`)
+
+- Estrutura **AAA** (Arrange / Act / Assert) em todos os testes.
+- Gate de cobertura unitária: **≥ 80%** line e branch (Coverlet).
+- Integração com banco/infra via **Testcontainers** (quando a persistência existir).
+- Pastas de teste de API por audiência: `SystemApi/`, alinhadas aos controllers.
+- Não pular, enfraquecer ou apagar testes só para verde no CI (ver `quality-gate-honesty`).

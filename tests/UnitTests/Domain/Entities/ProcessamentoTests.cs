@@ -1,0 +1,139 @@
+using Domain.Entities;
+using Domain.Enums;
+using Domain.Exceptions;
+
+namespace UnitTests.Domain.Entities;
+
+public sealed class ProcessamentoTests
+{
+    private static readonly DateTimeOffset Agora = new(2026, 12, 7, 12, 0, 0, TimeSpan.Zero);
+
+    [Fact]
+    public void Criar_ComDadosDoUpload_InicializaEnfileirado()
+    {
+        var videoId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+
+        var proc = Processamento.Criar(videoId, userId, totalFrames: 1000, Agora);
+
+        Assert.Equal(videoId, proc.VideoId);
+        Assert.Equal(userId, proc.UserId);
+        Assert.Equal(StatusProcessamento.Enfileirado, proc.Status);
+        Assert.Equal(1000, proc.TotalFrames);
+        Assert.Equal(30, Processamento.FramesPorAmostra);
+        Assert.Equal(Processamento.NenhumFrameProcessado, proc.UltimoFrameProcessado);
+        Assert.Equal(0, proc.ProximoFrameFonte);
+        Assert.Equal(0, proc.ProgressoPercentual);
+        Assert.Equal($"{videoId}/frames.zip", proc.ZipObjectKey);
+        Assert.Equal($"{videoId}/frames/0.jpg", proc.FrameObjectKey(0));
+    }
+
+    [Fact]
+    public void Criar_ComTotalFramesInvalido_Lanca()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 0, Agora));
+    }
+
+    [Fact]
+    public void Criar_ComVideoIdVazio_Lanca()
+    {
+        Assert.Throws<ArgumentException>(() =>
+            Processamento.Criar(Guid.Empty, Guid.NewGuid(), 100, Agora));
+    }
+
+    [Fact]
+    public void TentarClaimLease_ExclusaoPorVideoId_SegundoWorkerFalha()
+    {
+        var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 100, Agora);
+        var until = Agora.AddMinutes(1);
+
+        Assert.True(proc.TentarClaimLease("worker-a", Agora, until));
+        Assert.False(proc.TentarClaimLease("worker-b", Agora, until));
+        Assert.Equal("worker-a", proc.DonoDoLease);
+    }
+
+    [Fact]
+    public void TentarClaimLease_Expirado_PermiteReclaim()
+    {
+        var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 100, Agora);
+        Assert.True(proc.TentarClaimLease("worker-a", Agora, Agora.AddSeconds(30)));
+
+        var depois = Agora.AddMinutes(2);
+        Assert.True(proc.TentarClaimLease("worker-b", depois, depois.AddMinutes(1)));
+        Assert.Equal("worker-b", proc.DonoDoLease);
+    }
+
+    [Fact]
+    public void FluxoFeliz_AmostragemNaFonte_E_Progresso()
+    {
+        var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), totalFrames: 100, Agora);
+        proc.TentarClaimLease("worker-a", Agora, Agora.AddMinutes(1));
+
+        proc.ConfirmarFrameFonte(0, Agora);
+        Assert.Equal(StatusProcessamento.Processando, proc.Status);
+        Assert.Equal(1, proc.ProgressoPercentual);
+
+        proc.ConfirmarFrameFonte(30, Agora);
+        proc.ConfirmarFrameFonte(60, Agora);
+        proc.ConfirmarFrameFonte(90, Agora);
+
+        Assert.True(proc.ExtracaoCompleta);
+        Assert.Equal(100, proc.ProgressoPercentual);
+        proc.MarcarSucesso(Agora);
+
+        Assert.Equal(StatusProcessamento.Sucesso, proc.Status);
+        Assert.Null(proc.DonoDoLease);
+    }
+
+    [Fact]
+    public void ConfirmarFrameFonte_ForaDaAmostragem_Lanca()
+    {
+        var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 1000, Agora);
+        proc.ConfirmarFrameFonte(0, Agora);
+
+        Assert.Throws<BusinessRuleException>(() => proc.ConfirmarFrameFonte(31, Agora));
+    }
+
+    [Fact]
+    public void ConfirmarFrameFonte_EnfileiradoComIndiceDiferenteDeZero_Lanca()
+    {
+        var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 1000, Agora);
+
+        Assert.Throws<BusinessRuleException>(() => proc.ConfirmarFrameFonte(30, Agora));
+        Assert.Equal(StatusProcessamento.Enfileirado, proc.Status);
+    }
+
+    [Fact]
+    public void SolicitarCancelamento_E_MarcarCancelado()
+    {
+        var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 100, Agora);
+        proc.ConfirmarFrameFonte(0, Agora);
+        proc.SolicitarCancelamento(Agora);
+        Assert.Equal(StatusProcessamento.CancelamentoSolicitado, proc.Status);
+
+        proc.MarcarCancelado(Agora);
+        Assert.Equal(StatusProcessamento.Cancelado, proc.Status);
+    }
+
+    [Fact]
+    public void MarcarFalha_DefineMotivoELiberaLease()
+    {
+        var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 100, Agora);
+        proc.TentarClaimLease("worker-a", Agora, Agora.AddMinutes(1));
+        proc.MarcarFalha("ffmpeg falhou", Agora);
+
+        Assert.Equal(StatusProcessamento.Falha, proc.Status);
+        Assert.Equal("ffmpeg falhou", proc.MotivoFalha);
+        Assert.Null(proc.DonoDoLease);
+    }
+
+    [Fact]
+    public void PodeClaimLease_EmCancelamentoSolicitado_False()
+    {
+        var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 100, Agora);
+        proc.SolicitarCancelamento(Agora);
+
+        Assert.False(proc.PodeClaimLease("worker-a", Agora));
+    }
+}

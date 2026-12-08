@@ -1,0 +1,14 @@
+---
+description: Layout Clean Architecture do processamento-service
+alwaysApply: true
+---
+
+# Layout (`processamento-service`)
+
+- Clean Architecture: `Domain` ← `Application` ← `Infrastructure` / `Api`.
+- Controllers por audiência em `src/Api`: `Controllers/SystemApi/` (serviço a serviço). Sem `Business/` neste serviço (front via `bff`).
+- Namespace do interno: **`SystemApi`**, não `System`.
+- Deployments: `processamento-api` (`Hosting__RunWorkers=false`) e `processamento-worker` (`Hosting__RunWorkers=true`), mesma imagem.
+- Testes em `tests/UnitTests` e `tests/IntegrationTests`; pastas espelham audiência quando houver testes de API.
+- Dependências de pacote com **versão exata** (sem `^` / `~`).
+- Sem comentários narrativos em C#.
