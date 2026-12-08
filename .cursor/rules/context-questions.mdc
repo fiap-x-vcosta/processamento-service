@@ -1,0 +1,11 @@
+---
+description: Nunca assumir contexto; perguntar antes de decisões ambíguas
+alwaysApply: true
+---
+
+# Contexto e perguntas
+
+- Nunca assumir requisitos, contratos HTTP, modelo de dados, chaves de object storage, outbox/inbox, lease/checkpoint ou trade-offs de Cloud SQL/GCS/FFmpeg quando estiverem ambíguos.
+- Antes de endurecer progresso, zip, cancelamento, amostragem ou eventos: explicitar a dúvida e perguntar.
+- Preferir 1–2 perguntas críticas por vez; propor opções concretas quando houver caminhos válidos distintos.
+- Canon de produto: [`fiap-x-vcosta/docs`](https://github.com/fiap-x-vcosta/docs). Decisões deste repo: README + `docs/modelo-de-dados.md`.

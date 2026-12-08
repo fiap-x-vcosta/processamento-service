@@ -1,0 +1,14 @@
+---
+description: Escopo do microsserviço de processamento
+alwaysApply: true
+---
+
+# Restrições do projeto (`processamento-service`)
+
+- Escopo: extração de frames (RF22), zip, progresso canônico, checkpoint/lease, outbox/inbox, bucket `fiap-x-processamento-frames`, Cloud SQL; System API de progresso, URL zip e cancelamento.
+- Sem thumbs de catálogo e sem GET frame — thumbs só em `upload`.
+- Sem smoke próprio — smoke via e2e.
+- Sem HTTPRoute público — entrada externa só pelo `bff`.
+- Consome reusables de [`fiap-x-vcosta/actions`](https://github.com/fiap-x-vcosta/actions).
+- README autocontido na org [`fiap-x-vcosta`](https://github.com/fiap-x-vcosta): sem referências a pastas fora do Git da org.
+- Proibida a string que combina o produto com “videos” em camel/kebab/snake. Preferir `fiap-x`, `processamento`, `midia`, `frames`.

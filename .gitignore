@@ -1,0 +1,64 @@
+# Build
+bin/
+obj/
+[Bb]uild/
+[Oo]ut/
+artifacts/
+
+# Test / coverage
+TestResults/
+test-results/
+coverage*.json
+coverage*.xml
+*.cobertura.xml
+inspectcode.sarif.json
+*.sln.DotSettings.user
+
+# IDE
+.vs/
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docconfig
+
+# OS
+.DS_Store
+Thumbs.db
+
+# NuGet
+*.nupkg
+*.snupkg
+.nuget/
+project.lock.json
+project.fragment.lock.json
+packages/
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraformrc
+terraform.rc
+
+# Kubernetes / local kube
+*.kubeconfig
+
+# Secrets / local
+*.pfx
+*.pem
+.env
+.env.*
+!*.example
+.local/
+
+# Scratch
+_ref/
