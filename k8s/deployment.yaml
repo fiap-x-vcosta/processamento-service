@@ -76,10 +76,6 @@ spec:
               value: "processamento-api"
             - name: Hosting__RunWorkers
               value: "false"
-            - name: Hosting__ConsumeUploadVideo
-              value: "true"
-            - name: Hosting__ConsumeCancelamento
-              value: "true"
             - name: Hosting__MigrateOnStartup
               value: "true"
           startupProbe:
@@ -224,8 +220,6 @@ spec:
               value: "processamento-worker"
             - name: Hosting__RunWorkers
               value: "true"
-            - name: Hosting__ConsumeUploadVideo
-              value: "false"
             - name: Hosting__MigrateOnStartup
               value: "false"
           startupProbe:

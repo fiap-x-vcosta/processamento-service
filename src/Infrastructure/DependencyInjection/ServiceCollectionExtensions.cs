@@ -89,24 +89,16 @@ public static class ServiceCollectionExtensions
             });
         }
 
-        var hosting = configuration.GetSection(HostingOptions.SectionName).Get<HostingOptions>()
-            ?? new HostingOptions();
-        var runWorkers = configuration.GetValue("Hosting:RunWorkers", hosting.RunWorkers);
-
+        var runWorkers = configuration.GetValue("Hosting:RunWorkers", true);
         if (runWorkers)
         {
             services.AddHostedService<OutboxRelayHostedService>();
             services.AddHostedService<ProcessamentoWorkerHostedService>();
-        }
 
-        if (configuration.GetValue("Hosting:ConsumeUploadVideo", hosting.ConsumeUploadVideo))
-        {
+            var hosting = configuration.GetSection(HostingOptions.SectionName).Get<HostingOptions>()
+                ?? new HostingOptions();
             services.AddEventSubscriptionWorker<UploadVideoAtualizadoData, UploadVideoAtualizadoConsumer>(
                 hosting.UploadVideoSubscriptionId);
-        }
-
-        if (configuration.GetValue("Hosting:ConsumeCancelamento", hosting.ConsumeCancelamento))
-        {
             services.AddEventSubscriptionWorker<CancelamentoSolicitadoData, CancelamentoSolicitadoConsumer>(
                 hosting.CancelamentoSubscriptionId);
         }

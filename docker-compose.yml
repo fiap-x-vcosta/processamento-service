@@ -108,8 +108,6 @@ services:
       PubSub__ProjectId: ${PUBSUB_PROJECT_ID:-local}
       PUBSUB_EMULATOR_HOST: pubsub:8085
       Hosting__RunWorkers: "false"
-      Hosting__ConsumeUploadVideo: "true"
-      Hosting__ConsumeCancelamento: "true"
       Hosting__MigrateOnStartup: "true"
       Checkpoint__EveryNFrames: "10"
       Worker__MaxAttempts: "5"
@@ -146,7 +144,6 @@ services:
     environment:
       <<: *app-env
       Hosting__RunWorkers: "true"
-      Hosting__ConsumeUploadVideo: "false"
       Hosting__MigrateOnStartup: "false"
       DD_SERVICE: processamento-worker
     depends_on:
