@@ -14,6 +14,11 @@ public sealed class ObterProgressoQueryHandler(IProcessamentoRepository processa
         var entity = await processamentos.GetByVideoIdAsync(request.VideoId, cancellationToken)
             ?? throw new DomainNotFoundException("Processamento não encontrado.");
 
+        if (entity.UserId != request.UserId)
+        {
+            throw new DomainNotFoundException("Processamento não encontrado.");
+        }
+
         return new ObterProgressoResult
         {
             VideoId = entity.VideoId,

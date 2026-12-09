@@ -33,7 +33,7 @@ Canon de produto: [`docs`](https://github.com/fiap-x-vcosta/docs).
 
 ## SystemApi
 
-- `GET /system/processamento/videos/{videoId}/progresso` — progresso canônico
+- `GET /system/processamento/videos/{videoId}/progresso?userId=` — progresso canônico (dono)
 - `GET /system/processamento/videos/{videoId}/zip?userId=` — URL assinada do zip (só sucesso + dono)
 - `POST /system/processamento/videos/{videoId}/cancelamento` — body `{ videoId, userId }` → outbox `cancelamento-solicitado`
 - Auth: header `X-Service-Key` (`ServiceAuth:Key`)

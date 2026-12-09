@@ -21,12 +21,28 @@ public sealed class SystemApiTests(CustomWebApplicationFactory factory)
         var client = factory.CreateClient();
         client.DefaultRequestHeaders.Add("X-Service-Key", CustomWebApplicationFactory.ServiceAuthKey);
 
-        var response = await client.GetAsync($"/system/processamento/videos/{videoId}/progresso");
+        var response = await client.GetAsync(
+            $"/system/processamento/videos/{videoId}/progresso?userId={userId:D}");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal(videoId, body.GetProperty("videoId").GetGuid());
         Assert.Equal(300, body.GetProperty("totalFrames").GetInt32());
+    }
+
+    [Fact]
+    public async Task Progresso_OutroUsuario_NotFound()
+    {
+        var videoId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        await SeedAsync(videoId, userId, totalFrames: 300);
+
+        var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Service-Key", CustomWebApplicationFactory.ServiceAuthKey);
+
+        var response = await client.GetAsync(
+            $"/system/processamento/videos/{videoId}/progresso?userId={Guid.NewGuid():D}");
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
     [Fact]
