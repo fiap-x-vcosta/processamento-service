@@ -21,7 +21,7 @@ public sealed class ObterProgressoQueryHandlerTests
 
         var handler = new ObterProgressoQueryHandler(repo.Object);
         var result = await handler.Handle(
-            new ObterProgressoQuery { VideoId = entity.VideoId },
+            new ObterProgressoQuery { VideoId = entity.VideoId, UserId = entity.UserId },
             CancellationToken.None);
 
         Assert.Equal(entity.VideoId, result.VideoId);
@@ -39,6 +39,25 @@ public sealed class ObterProgressoQueryHandlerTests
 
         var handler = new ObterProgressoQueryHandler(repo.Object);
         await Assert.ThrowsAsync<DomainNotFoundException>(() =>
-            handler.Handle(new ObterProgressoQuery { VideoId = Guid.NewGuid() }, CancellationToken.None));
+            handler.Handle(
+                new ObterProgressoQuery { VideoId = Guid.NewGuid(), UserId = Guid.NewGuid() },
+                CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Handle_OutroUsuario_LancaNotFound()
+    {
+        var agora = DateTimeOffset.UtcNow;
+        var entity = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 300, "https://signed.read", agora);
+
+        var repo = new Mock<IProcessamentoRepository>();
+        repo.Setup(r => r.GetByVideoIdAsync(entity.VideoId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(entity);
+
+        var handler = new ObterProgressoQueryHandler(repo.Object);
+        await Assert.ThrowsAsync<DomainNotFoundException>(() =>
+            handler.Handle(
+                new ObterProgressoQuery { VideoId = entity.VideoId, UserId = Guid.NewGuid() },
+                CancellationToken.None));
     }
 }

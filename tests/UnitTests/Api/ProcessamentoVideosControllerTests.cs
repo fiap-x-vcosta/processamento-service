@@ -27,9 +27,18 @@ public sealed class ProcessamentoVideosControllerTests
             });
 
         var controller = new ProcessamentoVideosController(mediator.Object);
-        var result = await controller.ObterProgresso(videoId, CancellationToken.None);
+        var result = await controller.ObterProgresso(videoId, Guid.NewGuid(), CancellationToken.None);
 
         Assert.IsType<OkObjectResult>(result);
+    }
+
+    [Fact]
+    public async Task ObterProgresso_SemUserId_BadRequest()
+    {
+        var controller = new ProcessamentoVideosController(Mock.Of<IMediator>());
+        var result = await controller.ObterProgresso(Guid.NewGuid(), Guid.Empty, CancellationToken.None);
+
+        Assert.IsType<BadRequestObjectResult>(result);
     }
 
     [Fact]

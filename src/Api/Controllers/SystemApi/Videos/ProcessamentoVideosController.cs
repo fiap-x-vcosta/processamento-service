@@ -15,10 +15,18 @@ namespace Api.Controllers.SystemApi.Videos;
 public sealed class ProcessamentoVideosController(IMediator mediator) : ControllerBase
 {
     [HttpGet("{videoId:guid}/progresso")]
-    public async Task<IActionResult> ObterProgresso(Guid videoId, CancellationToken cancellationToken)
+    public async Task<IActionResult> ObterProgresso(
+        Guid videoId,
+        [FromQuery] Guid userId,
+        CancellationToken cancellationToken)
     {
+        if (userId == Guid.Empty)
+        {
+            return BadRequest(new { title = "Bad Request", detail = "Query userId é obrigatório." });
+        }
+
         var result = await mediator.Send(
-            new ObterProgressoQuery { VideoId = videoId },
+            new ObterProgressoQuery { VideoId = videoId, UserId = userId },
             cancellationToken);
 
         return Ok(new

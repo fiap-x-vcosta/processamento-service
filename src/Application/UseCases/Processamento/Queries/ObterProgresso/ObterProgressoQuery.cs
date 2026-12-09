@@ -6,6 +6,8 @@ namespace Application.UseCases.Processamento.Queries.ObterProgresso;
 public sealed class ObterProgressoQuery : IRequest<ObterProgressoResult>
 {
     public required Guid VideoId { get; init; }
+
+    public required Guid UserId { get; init; }
 }
 
 public sealed class ObterProgressoResult

@@ -81,7 +81,7 @@
       "data": {
         "type": "http",
         "request": {
-          "url": "{{processamentoBaseUrl}}/system/processamento/videos/{{videoId}}/progresso",
+          "url": "{{processamentoBaseUrl}}/system/processamento/videos/{{videoId}}/progresso?userId={{userId}}",
           "method": "GET",
           "headers": [
             {
@@ -92,7 +92,15 @@
               "description": ""
             }
           ],
-          "queryParams": [],
+          "queryParams": [
+            {
+              "id": 1,
+              "key": "userId",
+              "value": "{{userId}}",
+              "isEnabled": true,
+              "description": ""
+            }
+          ],
           "pathVariables": [],
           "body": {
             "contentType": "none"
