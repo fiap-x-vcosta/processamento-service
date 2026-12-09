@@ -65,8 +65,8 @@ curl -fsS http://localhost:8083/processamento/health
 
 - Namespace `fiap-x`; Service ClusterIP `processamento-api`; Workload Identity KSA→GSA `processamento-service@fiap-x-vcosta.iam.gserviceaccount.com`
 - Dois Deployments, **mesma imagem** `processamento-service`:
-  - `processamento-api` — SystemApi + migrate (`Hosting__RunWorkers=false`)
-  - `processamento-worker` — claim/FFmpeg/outbox/inbox (`Hosting__RunWorkers=true`, sem migrate)
+  - `processamento-api` — SystemApi + migrate + inbox upload (`Hosting__RunWorkers=false`, `Hosting__ConsumeUploadVideo=true`)
+  - `processamento-worker` — claim/FFmpeg/outbox/inbox cancel (`Hosting__RunWorkers=true`, `Hosting__ConsumeUploadVideo=false`, sem migrate)
 - Sidecars: Cloud SQL Auth Proxy (privado) + Datadog agent
 - **Sem** `HTTPRoute` / `HealthCheckPolicy` — API só interna (entrada pública = `/bff`)
 - Deploy manual (`workflow_dispatch`) sincroniza Secret a partir de org secrets + SM `processamento-service-app-config`; aplica os dois Deployments; smoke `in-cluster` no health da API

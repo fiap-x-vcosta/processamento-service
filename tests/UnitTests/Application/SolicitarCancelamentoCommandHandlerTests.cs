@@ -88,4 +88,32 @@ public sealed class SolicitarCancelamentoCommandHandlerTests
                 new SolicitarCancelamentoCommand { VideoId = Guid.NewGuid(), UserId = Guid.NewGuid() },
                 CancellationToken.None));
     }
+
+    [Fact]
+    public async Task Handle_JaCancelamentoSolicitado_Idempotente()
+    {
+        var agora = DateTimeOffset.UtcNow;
+        var userId = Guid.NewGuid();
+        var entity = Processamento.Criar(Guid.NewGuid(), userId, 100, "https://signed.read", agora);
+        entity.SolicitarCancelamento(agora);
+
+        var repo = new Mock<IProcessamentoRepository>();
+        repo.Setup(r => r.GetByVideoIdAsync(entity.VideoId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(entity);
+
+        var outbox = new Mock<IOutboxRepository>(MockBehavior.Strict);
+        var uow = new Mock<IUnitOfWork>(MockBehavior.Strict);
+
+        var handler = new SolicitarCancelamentoCommandHandler(
+            repo.Object,
+            outbox.Object,
+            Mock.Of<IProcessamentoEventFactory>(),
+            uow.Object);
+
+        await handler.Handle(
+            new SolicitarCancelamentoCommand { VideoId = entity.VideoId, UserId = userId },
+            CancellationToken.None);
+
+        Assert.Equal(StatusProcessamento.CancelamentoSolicitado, entity.Status);
+    }
 }
