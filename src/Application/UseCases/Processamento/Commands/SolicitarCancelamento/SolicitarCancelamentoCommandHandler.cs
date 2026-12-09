@@ -1,5 +1,6 @@
 using Application.Abstractions.Messaging;
 using Application.Abstractions.Persistence;
+using Domain.Enums;
 using Domain.Exceptions;
 using MediatR;
 
@@ -20,6 +21,11 @@ public sealed class SolicitarCancelamentoCommandHandler(
         if (entity.UserId != request.UserId)
         {
             throw new DomainNotFoundException("Processamento não encontrado.");
+        }
+
+        if (entity.Status is StatusProcessamento.CancelamentoSolicitado)
+        {
+            return;
         }
 
         var agora = DateTimeOffset.UtcNow;
