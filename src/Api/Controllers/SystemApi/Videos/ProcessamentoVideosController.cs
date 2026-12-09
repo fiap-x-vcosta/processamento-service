@@ -37,6 +37,11 @@ public sealed class ProcessamentoVideosController(IMediator mediator) : Controll
         [FromQuery] Guid userId,
         CancellationToken cancellationToken)
     {
+        if (userId == Guid.Empty)
+        {
+            return BadRequest(new { title = "Bad Request", detail = "Query userId é obrigatório." });
+        }
+
         var result = await mediator.Send(
             new ObterZipUrlQuery { VideoId = videoId, UserId = userId },
             cancellationToken);
