@@ -40,7 +40,7 @@ public sealed class SystemApiTests(CustomWebApplicationFactory factory)
         client.DefaultRequestHeaders.Add("X-Service-Key", CustomWebApplicationFactory.ServiceAuthKey);
 
         var response = await client.PostAsJsonAsync(
-            $"/system/processamento/videos/{videoId}/cancelamentos",
+            $"/system/processamento/videos/{videoId}/cancelamento",
             new { videoId, userId });
 
         Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);

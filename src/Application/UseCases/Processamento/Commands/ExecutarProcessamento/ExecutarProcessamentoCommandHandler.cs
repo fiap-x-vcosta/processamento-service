@@ -61,11 +61,8 @@ public sealed class ExecutarProcessamentoCommandHandler(
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
-                entity = await processamentos.GetByVideoIdAsync(request.VideoId, cancellationToken)
-                    ?? entity;
-                if (entity.Status is StatusProcessamento.CancelamentoSolicitado)
+                if (await TryAbortIfCancelRequestedAsync(entity, cancellationToken))
                 {
-                    await FinalizarCanceladoAsync(entity, DateTimeOffset.UtcNow, cancellationToken);
                     return;
                 }
 
@@ -84,10 +81,20 @@ public sealed class ExecutarProcessamentoCommandHandler(
                         indice,
                         localFrame,
                         cancellationToken);
+                    if (await TryAbortIfCancelRequestedAsync(entity, cancellationToken))
+                    {
+                        return;
+                    }
+
                     await using (var fs = File.OpenRead(localFrame))
                     {
                         await storage.UploadAsync(bucket, objectKey, fs, "image/jpeg", cancellationToken);
                     }
+                }
+
+                if (await TryAbortIfCancelRequestedAsync(entity, cancellationToken))
+                {
+                    return;
                 }
 
                 var eraPrimeiro = entity.UltimoFrameProcessado < 0;
@@ -102,9 +109,19 @@ public sealed class ExecutarProcessamentoCommandHandler(
                 samplesSinceCheckpoint++;
                 if (eraPrimeiro || samplesSinceCheckpoint >= everyN || entity.ExtracaoCompleta)
                 {
+                    if (await TryAbortIfCancelRequestedAsync(entity, cancellationToken))
+                    {
+                        return;
+                    }
+
                     await unitOfWork.SaveChangesAsync(cancellationToken);
                     samplesSinceCheckpoint = 0;
                 }
+            }
+
+            if (await TryAbortIfCancelRequestedAsync(entity, cancellationToken))
+            {
+                return;
             }
 
             await GerarZipEConcluirAsync(entity, workDir, cancellationToken);
@@ -181,6 +198,36 @@ public sealed class ExecutarProcessamentoCommandHandler(
         await outbox.AddAsync(eventFactory.Sucesso(entity, agora), cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         await LimparFramesAsync(entity, cancellationToken);
+    }
+
+    private async Task<bool> TryAbortIfCancelRequestedAsync(
+        Domain.Entities.Processamento entity,
+        CancellationToken cancellationToken)
+    {
+        if (entity.Status is StatusProcessamento.CancelamentoSolicitado)
+        {
+            await FinalizarCanceladoAsync(entity, DateTimeOffset.UtcNow, cancellationToken);
+            return true;
+        }
+
+        var statusDb = await processamentos.GetStatusAsync(entity.VideoId, cancellationToken);
+        if (statusDb is StatusProcessamento.Cancelado)
+        {
+            return true;
+        }
+
+        if (statusDb is not StatusProcessamento.CancelamentoSolicitado)
+        {
+            return false;
+        }
+
+        if (entity.Status is StatusProcessamento.Enfileirado or StatusProcessamento.Processando)
+        {
+            entity.SolicitarCancelamento(DateTimeOffset.UtcNow);
+        }
+
+        await FinalizarCanceladoAsync(entity, DateTimeOffset.UtcNow, cancellationToken);
+        return true;
     }
 
     private async Task FinalizarCanceladoAsync(

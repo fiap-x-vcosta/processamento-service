@@ -16,6 +16,18 @@ public sealed class ProcessamentoRepository(AppDbContext db) : IProcessamentoRep
     public Task<Processamento?> GetByVideoIdAsync(Guid videoId, CancellationToken cancellationToken = default) =>
         db.Processamentos.FirstOrDefaultAsync(p => p.VideoId == videoId, cancellationToken);
 
+    public async Task<StatusProcessamento?> GetStatusAsync(
+        Guid videoId,
+        CancellationToken cancellationToken = default)
+    {
+        var status = await db.Processamentos
+            .AsNoTracking()
+            .Where(p => p.VideoId == videoId)
+            .Select(p => (StatusProcessamento?)p.Status)
+            .FirstOrDefaultAsync(cancellationToken);
+        return status;
+    }
+
     public async Task<Processamento?> ClaimNextAsync(
         string dono,
         DateTimeOffset agora,
