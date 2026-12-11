@@ -1,4 +1,5 @@
 using BuildingBlocks.Events;
+using BuildingBlocks.Http.Correlation;
 using Domain.Entities;
 using Infrastructure.Messaging;
 
@@ -59,5 +60,32 @@ public sealed class ProcessamentoEventFactoryTests
         var message = new ProcessamentoEventFactory().Cancelado(entity, DateTimeOffset.UtcNow);
 
         Assert.Contains("cancelado", message.Payload, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Envelope_UsaVersaoAtualECorrelationIdDoContexto()
+    {
+        var entity = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 50, "https://signed.read", DateTimeOffset.UtcNow);
+
+        using (CorrelationContext.Begin("corr-123"))
+        {
+            var message = new ProcessamentoEventFactory().Cancelado(entity, DateTimeOffset.UtcNow);
+
+            Assert.Equal(EventVersions.Current, message.Version);
+            Assert.Contains("\"correlationId\":\"corr-123\"", message.Payload, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void Envelope_SemContexto_GeraCorrelationIdGuidN()
+    {
+        var entity = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 50, "https://signed.read", DateTimeOffset.UtcNow);
+
+        var message = new ProcessamentoEventFactory().CancelamentoSolicitado(entity, DateTimeOffset.UtcNow);
+        var envelope = EventJson.Deserialize<CancelamentoSolicitadoData>(message.Payload);
+
+        Assert.Equal(EventVersions.Current, message.Version);
+        Assert.NotNull(envelope);
+        Assert.True(Guid.TryParseExact(envelope!.CorrelationId, "N", out _));
     }
 }

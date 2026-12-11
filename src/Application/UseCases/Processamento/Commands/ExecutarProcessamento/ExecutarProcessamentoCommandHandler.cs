@@ -3,6 +3,7 @@ using Application.Abstractions.Media;
 using Application.Abstractions.Messaging;
 using Application.Abstractions.Persistence;
 using Application.Abstractions.Storage;
+using Application.Logging;
 using Application.Options;
 using Domain.Enums;
 using MediatR;
@@ -104,6 +105,10 @@ public sealed class ExecutarProcessamentoCommandHandler(
                     await outbox.AddAsync(
                         eventFactory.Iniciado(entity, DateTimeOffset.UtcNow),
                         cancellationToken);
+                    using (DomainLogScope.Begin(logger, ObservabilityEventNames.JobIniciado, entity.VideoId))
+                    {
+                        logger.LogInformation("Processamento iniciado");
+                    }
                 }
 
                 samplesSinceCheckpoint++;
@@ -132,7 +137,11 @@ public sealed class ExecutarProcessamentoCommandHandler(
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Falha ao processar {VideoId}", request.VideoId);
+            using (DomainLogScope.Begin(logger, ObservabilityEventNames.JobFalha, request.VideoId))
+            {
+                logger.LogError(ex, "Falha ao processar o job");
+            }
+
             entity = await processamentos.GetByVideoIdAsync(request.VideoId, cancellationToken) ?? entity;
             if (entity.EstaTerminal())
             {
@@ -153,7 +162,7 @@ public sealed class ExecutarProcessamentoCommandHandler(
         }
         finally
         {
-            TryDeleteDirectory(workDir);
+            TryDeleteDirectory(workDir, request.VideoId);
         }
     }
 
@@ -197,6 +206,11 @@ public sealed class ExecutarProcessamentoCommandHandler(
         entity.LimparSignedReadUrl(agora);
         await outbox.AddAsync(eventFactory.Sucesso(entity, agora), cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        using (DomainLogScope.Begin(logger, ObservabilityEventNames.JobSucesso, entity.VideoId))
+        {
+            logger.LogInformation("Processamento concluído com sucesso");
+        }
+
         await LimparFramesAsync(entity, cancellationToken);
     }
 
@@ -239,6 +253,11 @@ public sealed class ExecutarProcessamentoCommandHandler(
         entity.LimparSignedReadUrl(agora);
         await outbox.AddAsync(eventFactory.Cancelado(entity, agora), cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        using (DomainLogScope.Begin(logger, ObservabilityEventNames.JobCancelado, entity.VideoId))
+        {
+            logger.LogInformation("Processamento cancelado");
+        }
+
         await LimparFramesAsync(entity, cancellationToken);
     }
 
@@ -252,6 +271,11 @@ public sealed class ExecutarProcessamentoCommandHandler(
         entity.LimparSignedReadUrl(agora);
         await outbox.AddAsync(eventFactory.Falha(entity, motivo, agora), cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        using (DomainLogScope.Begin(logger, ObservabilityEventNames.JobFalha, entity.VideoId))
+        {
+            logger.LogWarning("Processamento finalizado com falha");
+        }
+
         await LimparFramesAsync(entity, cancellationToken);
     }
 
@@ -266,7 +290,7 @@ public sealed class ExecutarProcessamentoCommandHandler(
         }
     }
 
-    private void TryDeleteDirectory(string path)
+    private void TryDeleteDirectory(string path, Guid videoId)
     {
         try
         {
@@ -277,7 +301,10 @@ public sealed class ExecutarProcessamentoCommandHandler(
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "Falha ao limpar diretório temporário {Path}", path);
+            using (DomainLogScope.Begin(logger, ObservabilityEventNames.TempLimpezaFalhou, videoId))
+            {
+                logger.LogWarning(ex, "Falha ao limpar diretório temporário do processamento");
+            }
         }
     }
 }

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using Application.Abstractions.Persistence;
 using Application.UseCases.Processamento.Commands.AplicarCancelamentoMensagem;
 using Domain.Entities;
@@ -31,7 +32,7 @@ public sealed class AplicarCancelamentoMensagemCommandHandlerTests
         var uow = new Mock<IUnitOfWork>();
         uow.Setup(u => u.SaveChangesAsync(It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
 
-        var handler = new AplicarCancelamentoMensagemCommandHandler(repo.Object, inbox.Object, uow.Object);
+        var handler = new AplicarCancelamentoMensagemCommandHandler(repo.Object, inbox.Object, uow.Object, NullLogger<AplicarCancelamentoMensagemCommandHandler>.Instance);
         await handler.Handle(
             new AplicarCancelamentoMensagemCommand
             {
@@ -68,7 +69,7 @@ public sealed class AplicarCancelamentoMensagemCommandHandlerTests
         var uow = new Mock<IUnitOfWork>();
         uow.Setup(u => u.SaveChangesAsync(It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
 
-        var handler = new AplicarCancelamentoMensagemCommandHandler(repo.Object, inbox.Object, uow.Object);
+        var handler = new AplicarCancelamentoMensagemCommandHandler(repo.Object, inbox.Object, uow.Object, NullLogger<AplicarCancelamentoMensagemCommandHandler>.Instance);
         await handler.Handle(
             new AplicarCancelamentoMensagemCommand
             {
@@ -92,7 +93,8 @@ public sealed class AplicarCancelamentoMensagemCommandHandlerTests
         var handler = new AplicarCancelamentoMensagemCommandHandler(
             new Mock<IProcessamentoRepository>(MockBehavior.Strict).Object,
             inbox.Object,
-            new Mock<IUnitOfWork>(MockBehavior.Strict).Object);
+            new Mock<IUnitOfWork>(MockBehavior.Strict).Object,
+            NullLogger<AplicarCancelamentoMensagemCommandHandler>.Instance);
 
         await handler.Handle(
             new AplicarCancelamentoMensagemCommand

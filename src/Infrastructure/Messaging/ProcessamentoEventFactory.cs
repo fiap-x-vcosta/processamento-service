@@ -1,5 +1,6 @@
 using Application.Abstractions.Messaging;
 using BuildingBlocks.Events;
+using BuildingBlocks.Http.Correlation;
 using Domain.Entities;
 
 namespace Infrastructure.Messaging;
@@ -27,7 +28,8 @@ public sealed class ProcessamentoEventFactory : IProcessamentoEventFactory
         {
             EventId = Guid.NewGuid(),
             Type = EventTypes.CancelamentoSolicitado,
-            Version = 1,
+            Version = EventVersions.Current,
+            CorrelationId = ResolveCorrelationId(),
             OccurredAt = requestedAt,
             Data = new CancelamentoSolicitadoData
             {
@@ -56,7 +58,8 @@ public sealed class ProcessamentoEventFactory : IProcessamentoEventFactory
         {
             EventId = Guid.NewGuid(),
             Type = EventTypes.ProcessamentoVideoAtualizado,
-            Version = 1,
+            Version = EventVersions.Current,
+            CorrelationId = ResolveCorrelationId(),
             OccurredAt = occurredAt,
             Data = new ProcessamentoVideoAtualizadoData
             {
@@ -75,4 +78,7 @@ public sealed class ProcessamentoEventFactory : IProcessamentoEventFactory
             envelope.OccurredAt,
             EventJson.Serialize(envelope));
     }
+
+    private static string ResolveCorrelationId() =>
+        CorrelationContext.Current ?? Guid.NewGuid().ToString("N");
 }

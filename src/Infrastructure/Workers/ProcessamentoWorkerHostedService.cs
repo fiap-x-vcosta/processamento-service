@@ -1,4 +1,5 @@
 using Application.Abstractions.Persistence;
+using Application.Logging;
 using Application.Options;
 using Application.UseCases.Processamento.Commands.ExecutarProcessamento;
 using MediatR;
@@ -28,7 +29,11 @@ public sealed class ProcessamentoWorkerHostedService(
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                logger.LogError(ex, "Falha no worker de processamento");
+                using (DomainLogScope.Begin(logger, ObservabilityEventNames.WorkerLoopFalhou))
+                {
+                    logger.LogError(ex, "Falha no loop do worker de processamento");
+                }
+
                 await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken);
             }
         }
