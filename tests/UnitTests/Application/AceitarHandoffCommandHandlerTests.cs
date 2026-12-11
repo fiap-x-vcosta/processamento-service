@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using Application.Abstractions.Persistence;
 using Application.UseCases.Processamento.Commands.AceitarHandoff;
 using Domain.Entities;
@@ -32,7 +33,7 @@ public sealed class AceitarHandoffCommandHandlerTests
         var uow = new Mock<IUnitOfWork>();
         uow.Setup(u => u.SaveChangesAsync(It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
 
-        var handler = new AceitarHandoffCommandHandler(repo.Object, inbox.Object, uow.Object);
+        var handler = new AceitarHandoffCommandHandler(repo.Object, inbox.Object, uow.Object, NullLogger<AceitarHandoffCommandHandler>.Instance);
         await handler.Handle(
             new AceitarHandoffCommand
             {
@@ -63,7 +64,7 @@ public sealed class AceitarHandoffCommandHandlerTests
         var repo = new Mock<IProcessamentoRepository>(MockBehavior.Strict);
         var uow = new Mock<IUnitOfWork>(MockBehavior.Strict);
 
-        var handler = new AceitarHandoffCommandHandler(repo.Object, inbox.Object, uow.Object);
+        var handler = new AceitarHandoffCommandHandler(repo.Object, inbox.Object, uow.Object, NullLogger<AceitarHandoffCommandHandler>.Instance);
         await handler.Handle(
             new AceitarHandoffCommand
             {
@@ -101,7 +102,7 @@ public sealed class AceitarHandoffCommandHandlerTests
         var uow = new Mock<IUnitOfWork>();
         uow.Setup(u => u.SaveChangesAsync(It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
 
-        var handler = new AceitarHandoffCommandHandler(repo.Object, inbox.Object, uow.Object);
+        var handler = new AceitarHandoffCommandHandler(repo.Object, inbox.Object, uow.Object, NullLogger<AceitarHandoffCommandHandler>.Instance);
         await handler.Handle(
             new AceitarHandoffCommand
             {

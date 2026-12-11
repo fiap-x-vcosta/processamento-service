@@ -1,4 +1,5 @@
 using Application.Abstractions.Persistence;
+using Application.Logging;
 using BuildingBlocks.Events;
 using BuildingBlocks.Messaging;
 using BuildingBlocks.Tracing;
@@ -24,7 +25,10 @@ public sealed class OutboxRelayHostedService(
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                logger.LogError(ex, "Falha no relay da outbox");
+                using (DomainLogScope.Begin(logger, ObservabilityEventNames.WorkerOutboxFalhou))
+                {
+                    logger.LogError(ex, "Falha no relay da outbox");
+                }
             }
 
             await Task.Delay(TimeSpan.FromSeconds(2), stoppingToken);
@@ -49,7 +53,7 @@ public sealed class OutboxRelayHostedService(
 
             var attributes = new Dictionary<string, string>(StringComparer.Ordinal)
             {
-                ["eventType"] = message.Type
+                [PubSubAttributeNames.EventType] = message.Type
             };
 
             if (message.Type == EventTypes.ProcessamentoVideoAtualizado)
@@ -59,6 +63,13 @@ public sealed class OutboxRelayHostedService(
                 {
                     attributes["status"] = JsonCamel(envelope.Data.Status);
                 }
+
+                AddCorrelationId(attributes, envelope?.CorrelationId);
+            }
+            else if (message.Type == EventTypes.CancelamentoSolicitado)
+            {
+                var envelope = EventJson.Deserialize<CancelamentoSolicitadoData>(message.Payload);
+                AddCorrelationId(attributes, envelope?.CorrelationId);
             }
 
             tracePropagator.Inject(attributes, topicId);
@@ -70,6 +81,14 @@ public sealed class OutboxRelayHostedService(
 
             message.MarkPublished(DateTimeOffset.UtcNow);
             await unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+    }
+
+    private static void AddCorrelationId(Dictionary<string, string> attributes, string? correlationId)
+    {
+        if (!string.IsNullOrWhiteSpace(correlationId))
+        {
+            attributes[PubSubAttributeNames.CorrelationId] = correlationId;
         }
     }
 

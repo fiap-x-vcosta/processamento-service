@@ -6,7 +6,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="building-blocks" Version="1.1.0" />
+    <PackageReference Include="building-blocks" Version="1.2.0" />
     <PackageReference Include="Datadog.Trace.Bundle" Version="3.53.0" />
     <PackageReference Include="MediatR" Version="12.2.0" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="8.0.11">

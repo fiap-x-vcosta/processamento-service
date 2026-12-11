@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using Application.Abstractions.Messaging;
 using Application.Abstractions.Persistence;
 using Application.UseCases.Processamento.Commands.SolicitarCancelamento;
@@ -39,7 +40,8 @@ public sealed class SolicitarCancelamentoCommandHandlerTests
             repo.Object,
             outbox.Object,
             factory.Object,
-            uow.Object);
+            uow.Object,
+            NullLogger<SolicitarCancelamentoCommandHandler>.Instance);
 
         await handler.Handle(
             new SolicitarCancelamentoCommand { VideoId = entity.VideoId, UserId = userId },
@@ -62,7 +64,8 @@ public sealed class SolicitarCancelamentoCommandHandlerTests
             repo.Object,
             Mock.Of<IOutboxRepository>(),
             Mock.Of<IProcessamentoEventFactory>(),
-            Mock.Of<IUnitOfWork>());
+            Mock.Of<IUnitOfWork>(),
+            NullLogger<SolicitarCancelamentoCommandHandler>.Instance);
 
         await Assert.ThrowsAsync<DomainNotFoundException>(() =>
             handler.Handle(
@@ -81,7 +84,8 @@ public sealed class SolicitarCancelamentoCommandHandlerTests
             repo.Object,
             Mock.Of<IOutboxRepository>(),
             Mock.Of<IProcessamentoEventFactory>(),
-            Mock.Of<IUnitOfWork>());
+            Mock.Of<IUnitOfWork>(),
+            NullLogger<SolicitarCancelamentoCommandHandler>.Instance);
 
         await Assert.ThrowsAsync<DomainNotFoundException>(() =>
             handler.Handle(
@@ -108,7 +112,8 @@ public sealed class SolicitarCancelamentoCommandHandlerTests
             repo.Object,
             outbox.Object,
             Mock.Of<IProcessamentoEventFactory>(),
-            uow.Object);
+            uow.Object,
+            NullLogger<SolicitarCancelamentoCommandHandler>.Instance);
 
         await handler.Handle(
             new SolicitarCancelamentoCommand { VideoId = entity.VideoId, UserId = userId },
