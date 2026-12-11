@@ -86,6 +86,6 @@ public sealed class ProcessamentoEventFactoryTests
 
         Assert.Equal(EventVersions.Current, message.Version);
         Assert.NotNull(envelope);
-        Assert.True(Guid.TryParseExact(envelope!.CorrelationId, "N", out _));
+        Assert.True(Guid.TryParseExact(envelope.CorrelationId, "N", out _));
     }
 }
