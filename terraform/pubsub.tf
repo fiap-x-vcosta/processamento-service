@@ -30,6 +30,7 @@ resource "google_pubsub_subscription" "upload_video_atualizado" {
   name    = "processamento-upload-video-atualizado"
   project = var.project_id
   topic   = local.topic_upload_video_atualizado
+  filter  = "attributes.etapa = \"persistencia\" AND attributes.resultado = \"sucesso\""
 
   ack_deadline_seconds = 60
 
