@@ -10,6 +10,8 @@ public sealed class Processamento
 
     public const int FramesPorAmostra = 30;
 
+    private const double BytesPorMb = 1_048_576d;
+
     public Guid VideoId { get; private set; }
 
     public Guid UserId { get; private set; }
@@ -29,6 +31,10 @@ public sealed class Processamento
     public string? MotivoFalha { get; private set; }
 
     public string? SignedReadUrl { get; private set; }
+
+    public double? VideoDuracaoSegundos { get; private set; }
+
+    public long? VideoTamanhoBytes { get; private set; }
 
     public DateTimeOffset CriadoEm { get; private set; }
 
@@ -68,7 +74,9 @@ public sealed class Processamento
         Guid userId,
         int totalFrames,
         string signedReadUrl,
-        DateTimeOffset agora)
+        DateTimeOffset agora,
+        double? videoDuracaoSegundos = null,
+        long? videoTamanhoBytes = null)
     {
         if (videoId == Guid.Empty)
         {
@@ -95,10 +103,22 @@ public sealed class Processamento
             ValidoAte = null,
             MotivoFalha = null,
             SignedReadUrl = signedReadUrl,
+            VideoDuracaoSegundos = videoDuracaoSegundos is > 0 ? videoDuracaoSegundos : null,
+            VideoTamanhoBytes = videoTamanhoBytes is > 0 ? videoTamanhoBytes : null,
             CriadoEm = agora,
             AtualizadoEm = agora
         };
     }
+
+    public double? RazaoPorDuracaoVideo(double duracaoJobSegundos) =>
+        VideoDuracaoSegundos is { } duracao
+            ? Math.Round(duracaoJobSegundos / duracao, 4)
+            : null;
+
+    public double? SegundosPorMb(double duracaoJobSegundos) =>
+        VideoTamanhoBytes is { } bytes
+            ? Math.Round(duracaoJobSegundos / (bytes / BytesPorMb), 4)
+            : null;
 
     public void LimparSignedReadUrl(DateTimeOffset agora)
     {

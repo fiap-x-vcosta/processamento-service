@@ -29,7 +29,9 @@ public sealed class AceitarHandoffCommandHandler(
                 request.UserId,
                 request.TotalFrames,
                 request.SignedReadUrl,
-                DateTimeOffset.UtcNow);
+                DateTimeOffset.UtcNow,
+                request.VideoDuracaoSegundos,
+                request.VideoTamanhoBytes);
             await processamentos.AddAsync(entity, cancellationToken);
             criado = true;
         }

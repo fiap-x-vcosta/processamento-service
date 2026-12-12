@@ -13,4 +13,8 @@ public sealed class AceitarHandoffCommand : IRequest
     public required int TotalFrames { get; init; }
 
     public required string SignedReadUrl { get; init; }
+
+    public double? VideoDuracaoSegundos { get; init; }
+
+    public long? VideoTamanhoBytes { get; init; }
 }

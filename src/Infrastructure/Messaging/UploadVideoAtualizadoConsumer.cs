@@ -36,7 +36,9 @@ public sealed class UploadVideoAtualizadoConsumer(IServiceScopeFactory scopeFact
                 VideoId = envelope.Data.VideoId,
                 UserId = envelope.Data.UserId,
                 TotalFrames = envelope.Data.TotalFrames.Value,
-                SignedReadUrl = envelope.Data.SignedReadUrl
+                SignedReadUrl = envelope.Data.SignedReadUrl,
+                VideoDuracaoSegundos = envelope.Data.DuracaoSegundos,
+                VideoTamanhoBytes = envelope.Data.TamanhoBytes
             },
             cancellationToken);
     }

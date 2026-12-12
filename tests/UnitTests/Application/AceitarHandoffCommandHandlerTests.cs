@@ -41,7 +41,9 @@ public sealed class AceitarHandoffCommandHandlerTests
                 VideoId = videoId,
                 UserId = userId,
                 TotalFrames = 90,
-                SignedReadUrl = "https://signed.read/original"
+                SignedReadUrl = "https://signed.read/original",
+                VideoDuracaoSegundos = 42.5,
+                VideoTamanhoBytes = 2048
             },
             CancellationToken.None);
 
@@ -49,6 +51,8 @@ public sealed class AceitarHandoffCommandHandlerTests
         Assert.Equal(videoId, added.VideoId);
         Assert.Equal(90, added.TotalFrames);
         Assert.Equal("https://signed.read/original", added.SignedReadUrl);
+        Assert.Equal(42.5, added.VideoDuracaoSegundos);
+        Assert.Equal(2048, added.VideoTamanhoBytes);
         Assert.NotNull(inboxMsg);
         Assert.Equal(eventId, inboxMsg.EventId);
         uow.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);

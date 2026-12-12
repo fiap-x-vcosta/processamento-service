@@ -19,7 +19,8 @@ public sealed class ExecutarProcessamentoCommandHandlerTests
     public async Task Handle_FluxoFeliz_PublicaIniciadoESucesso()
     {
         var agora = DateTimeOffset.UtcNow;
-        var entity = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 30, "https://signed.read", agora);
+        var entity = Processamento.Criar(
+            Guid.NewGuid(), Guid.NewGuid(), 30, "https://signed.read", agora, 60, 1_048_576);
         entity.TentarClaimLease("worker-a", agora, agora.AddMinutes(5));
 
         var outboxMessages = new List<OutboxMessage>();
@@ -99,6 +100,8 @@ public sealed class ExecutarProcessamentoCommandHandlerTests
         Assert.Equal(entity.VideoId, sucesso["videoId"]);
         var duracao = Assert.IsType<double>(sucesso["duracaoSegundos"]);
         Assert.True(duracao >= 0);
+        Assert.IsType<double>(sucesso["razaoPorDuracaoVideo"]);
+        Assert.IsType<double>(sucesso["segundosPorMb"]);
         storage.Verify(
             s => s.DeleteAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()),
             Times.AtLeastOnce);
