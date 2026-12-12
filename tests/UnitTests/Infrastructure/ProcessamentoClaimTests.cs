@@ -108,6 +108,79 @@ public sealed class ProcessamentoClaimTests : IAsyncLifetime
         Assert.Equal("worker-b", claimed.DonoDoLease);
     }
 
+    [Fact]
+    public async Task RenovarLeaseAsync_DonoComLeaseAtivo_EstendeValidade()
+    {
+        await using var db = await CreateMigratedDbAsync();
+        var repo = new ProcessamentoRepository(db);
+        var agora = DateTimeOffset.UtcNow;
+        var entity = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 90, "https://signed.read", agora);
+        Assert.True(entity.TentarClaimLease("worker-a", agora, agora.AddSeconds(30)));
+        await repo.AddAsync(entity);
+        await db.SaveChangesAsync();
+
+        var novoValidoAte = agora.AddMinutes(5);
+        var renovado = await repo.RenovarLeaseAsync(entity.VideoId, "worker-a", agora, novoValidoAte);
+
+        Assert.True(renovado);
+        await using var leitura = await CreateMigratedDbAsync();
+        var persistido = await leitura.Processamentos.AsNoTracking().SingleAsync(p => p.VideoId == entity.VideoId);
+        Assert.Equal(novoValidoAte.ToUnixTimeMilliseconds(), persistido.ValidoAte!.Value.ToUnixTimeMilliseconds());
+    }
+
+    [Fact]
+    public async Task RenovarLeaseAsync_OutroDono_RetornaFalso()
+    {
+        await using var db = await CreateMigratedDbAsync();
+        var repo = new ProcessamentoRepository(db);
+        var agora = DateTimeOffset.UtcNow;
+        var entity = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 90, "https://signed.read", agora);
+        Assert.True(entity.TentarClaimLease("worker-a", agora, agora.AddMinutes(2)));
+        await repo.AddAsync(entity);
+        await db.SaveChangesAsync();
+
+        var renovado = await repo.RenovarLeaseAsync(entity.VideoId, "worker-b", agora, agora.AddMinutes(5));
+
+        Assert.False(renovado);
+    }
+
+    [Fact]
+    public async Task RenovarLeaseAsync_LeaseExpirado_RetornaFalso()
+    {
+        await using var db = await CreateMigratedDbAsync();
+        var repo = new ProcessamentoRepository(db);
+        var agora = DateTimeOffset.UtcNow;
+        var entity = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 90, "https://signed.read", agora);
+        Assert.True(entity.TentarClaimLease("worker-a", agora, agora.AddSeconds(5)));
+        await repo.AddAsync(entity);
+        await db.SaveChangesAsync();
+
+        var renovado = await repo.RenovarLeaseAsync(
+            entity.VideoId,
+            "worker-a",
+            agora.AddMinutes(1),
+            agora.AddMinutes(5));
+
+        Assert.False(renovado);
+    }
+
+    [Fact]
+    public async Task RenovarLeaseAsync_Terminal_RetornaFalso()
+    {
+        await using var db = await CreateMigratedDbAsync();
+        var repo = new ProcessamentoRepository(db);
+        var agora = DateTimeOffset.UtcNow;
+        var entity = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 90, "https://signed.read", agora);
+        Assert.True(entity.TentarClaimLease("worker-a", agora, agora.AddMinutes(2)));
+        entity.MarcarFalha("erro", agora);
+        await repo.AddAsync(entity);
+        await db.SaveChangesAsync();
+
+        var renovado = await repo.RenovarLeaseAsync(entity.VideoId, "worker-a", agora, agora.AddMinutes(5));
+
+        Assert.False(renovado);
+    }
+
     private async Task<AppDbContext> CreateMigratedDbAsync()
     {
         var options = new DbContextOptionsBuilder<AppDbContext>()

@@ -64,4 +64,29 @@ public sealed class ProcessamentoRepository(AppDbContext db) : IProcessamentoRep
         await tx.CommitAsync(cancellationToken);
         return entity;
     }
+
+    public async Task<bool> RenovarLeaseAsync(
+        Guid videoId,
+        string dono,
+        DateTimeOffset agora,
+        DateTimeOffset validoAte,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(dono);
+
+        var atualizados = await db.Processamentos
+            .Where(p => p.VideoId == videoId
+                && p.DonoDoLease == dono
+                && p.ValidoAte != null
+                && p.ValidoAte > agora
+                && p.Status != StatusProcessamento.Sucesso
+                && p.Status != StatusProcessamento.Falha
+                && p.Status != StatusProcessamento.Cancelado)
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(p => p.ValidoAte, validoAte)
+                    .SetProperty(p => p.AtualizadoEm, agora),
+                cancellationToken);
+        return atualizados > 0;
+    }
 }

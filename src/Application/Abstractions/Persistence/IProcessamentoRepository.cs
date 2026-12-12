@@ -16,4 +16,11 @@ public interface IProcessamentoRepository
         DateTimeOffset agora,
         DateTimeOffset validoAte,
         CancellationToken cancellationToken = default);
+
+    Task<bool> RenovarLeaseAsync(
+        Guid videoId,
+        string dono,
+        DateTimeOffset agora,
+        DateTimeOffset validoAte,
+        CancellationToken cancellationToken = default);
 }

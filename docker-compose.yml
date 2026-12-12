@@ -111,7 +111,7 @@ services:
       Hosting__MigrateOnStartup: "true"
       Checkpoint__EveryNFrames: "10"
       Worker__MaxAttempts: "5"
-      Worker__LeaseSeconds: "120"
+      Worker__LeaseSeconds: "300"
       Media__UseStub: "false"
       STORAGE_EMULATOR_HOST: fake-gcs:4443
       DD_SERVICE: processamento-service
