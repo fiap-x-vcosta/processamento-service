@@ -229,7 +229,13 @@ public sealed class ExecutarProcessamentoCommandHandler(
         await outbox.AddAsync(eventFactory.Sucesso(entity, agora), cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         var duracaoSegundos = Math.Round((agora - entity.CriadoEm).TotalSeconds, 3);
-        using (DomainLogScope.Begin(logger, ObservabilityEventNames.JobSucesso, entity.VideoId, duracaoSegundos))
+        using (DomainLogScope.Begin(
+                   logger,
+                   ObservabilityEventNames.JobSucesso,
+                   entity.VideoId,
+                   duracaoSegundos,
+                   entity.RazaoPorDuracaoVideo(duracaoSegundos),
+                   entity.SegundosPorMb(duracaoSegundos)))
         {
             logger.LogInformation("Processamento concluído com sucesso em {DuracaoSegundos}s", duracaoSegundos);
         }

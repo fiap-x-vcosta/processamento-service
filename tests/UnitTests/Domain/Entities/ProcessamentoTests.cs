@@ -9,6 +9,28 @@ public sealed class ProcessamentoTests
     private static readonly DateTimeOffset Agora = new(2026, 12, 7, 12, 0, 0, TimeSpan.Zero);
 
     [Fact]
+    public void Razoes_ComDuracaoETamanho_NormalizamTempoDoJob()
+    {
+        var proc = Processamento.Criar(
+            Guid.NewGuid(), Guid.NewGuid(), 1000, "https://signed.read", Agora, 120, 20 * 1_048_576L);
+
+        Assert.Equal(0.5, proc.RazaoPorDuracaoVideo(60));
+        Assert.Equal(3, proc.SegundosPorMb(60));
+    }
+
+    [Fact]
+    public void Razoes_SemDuracaoETamanho_SaoNulas()
+    {
+        var proc = Processamento.Criar(
+            Guid.NewGuid(), Guid.NewGuid(), 1000, "https://signed.read", Agora, 0, 0);
+
+        Assert.Null(proc.VideoDuracaoSegundos);
+        Assert.Null(proc.VideoTamanhoBytes);
+        Assert.Null(proc.RazaoPorDuracaoVideo(60));
+        Assert.Null(proc.SegundosPorMb(60));
+    }
+
+    [Fact]
     public void Criar_ComDadosDoUpload_InicializaEnfileirado()
     {
         var videoId = Guid.NewGuid();

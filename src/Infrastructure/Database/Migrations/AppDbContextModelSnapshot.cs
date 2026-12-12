@@ -109,6 +109,12 @@ namespace Infrastructure.Database.Migrations
                     b.Property<DateTimeOffset?>("ValidoAte")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<double?>("VideoDuracaoSegundos")
+                        .HasColumnType("double precision");
+
+                    b.Property<long?>("VideoTamanhoBytes")
+                        .HasColumnType("bigint");
+
                     b.HasKey("VideoId");
 
                     b.HasIndex("Status");

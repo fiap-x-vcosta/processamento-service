@@ -20,6 +20,8 @@ Controle do ciclo de extração por `videoId` (exclusão via lease). **Sem triag
 | `ValidoAte` | `timestamptz` null | expiração do lease; heartbeat renova |
 | `MotivoFalha` | `text` null | falha de domínio |
 | `SignedReadUrl` | `text` null | URL assinada do original (handoff); limpa ao terminal |
+| `VideoDuracaoSegundos` | `double` null | duração da mídia replicada do upload; base das métricas de tempo por duração |
+| `VideoTamanhoBytes` | `bigint` null | tamanho da mídia replicado do upload; base das métricas de tempo por tamanho |
 | `CriadoEm` | `timestamptz` | UTC |
 | `AtualizadoEm` | `timestamptz` | UTC |
 

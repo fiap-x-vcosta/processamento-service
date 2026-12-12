@@ -27,6 +27,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         processamentos.Property(p => p.ValidoAte);
         processamentos.Property(p => p.MotivoFalha);
         processamentos.Property(p => p.SignedReadUrl);
+        processamentos.Property(p => p.VideoDuracaoSegundos);
+        processamentos.Property(p => p.VideoTamanhoBytes);
         processamentos.Property(p => p.CriadoEm).IsRequired();
         processamentos.Property(p => p.AtualizadoEm).IsRequired();
         processamentos.Ignore(p => p.ZipObjectKey);
