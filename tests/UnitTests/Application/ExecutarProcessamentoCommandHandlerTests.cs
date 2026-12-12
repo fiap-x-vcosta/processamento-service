@@ -6,6 +6,7 @@ using Application.Options;
 using Application.UseCases.Processamento.Commands.ExecutarProcessamento;
 using Domain.Entities;
 using Domain.Enums;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
@@ -74,6 +75,7 @@ public sealed class ExecutarProcessamentoCommandHandlerTests
         var uow = new Mock<IUnitOfWork>();
         uow.Setup(u => u.SaveChangesAsync(It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
 
+        var logger = new ScopeCapturingLogger<ExecutarProcessamentoCommandHandler>();
         var handler = CreateHandler(
             repo.Object,
             outbox.Object,
@@ -82,13 +84,20 @@ public sealed class ExecutarProcessamentoCommandHandlerTests
             downloader.Object,
             extractor.Object,
             factory.Object,
-            maxAttempts: 5);
+            maxAttempts: 5,
+            logger: logger);
 
         await handler.Handle(new ExecutarProcessamentoCommand(entity.VideoId), CancellationToken.None);
 
         Assert.Equal(StatusProcessamento.Sucesso, entity.Status);
         Assert.Null(entity.SignedReadUrl);
         Assert.Equal(2, outboxMessages.Count);
+        var sucesso = Assert.Single(
+            logger.Scopes,
+            scope => Equals(scope["eventName"], "processamento.job.sucesso"));
+        Assert.Equal(entity.VideoId, sucesso["videoId"]);
+        var duracao = Assert.IsType<double>(sucesso["duracaoSegundos"]);
+        Assert.True(duracao >= 0);
         storage.Verify(
             s => s.DeleteAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()),
             Times.AtLeastOnce);
@@ -485,7 +494,8 @@ public sealed class ExecutarProcessamentoCommandHandlerTests
         IOriginalDownloader downloader,
         IFrameExtractor extractor,
         IProcessamentoEventFactory factory,
-        int maxAttempts = 5) =>
+        int maxAttempts = 5,
+        ILogger<ExecutarProcessamentoCommandHandler>? logger = null) =>
         new(
             repo,
             outbox,
@@ -502,5 +512,5 @@ public sealed class ExecutarProcessamentoCommandHandlerTests
                 LeaseSeconds = 120,
                 InstanceId = "worker-a"
             }),
-            NullLogger<ExecutarProcessamentoCommandHandler>.Instance);
+            logger ?? NullLogger<ExecutarProcessamentoCommandHandler>.Instance);
 }

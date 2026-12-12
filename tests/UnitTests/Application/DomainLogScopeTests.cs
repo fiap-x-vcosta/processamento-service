@@ -37,4 +37,19 @@ public sealed class DomainLogScopeTests
         Assert.NotNull(captured);
         Assert.False(captured!.ContainsKey("videoId"));
     }
+
+    [Fact]
+    public void Begin_ComDuracao_IncluiDuracaoSegundos()
+    {
+        IReadOnlyDictionary<string, object>? captured = null;
+        var logger = new Mock<ILogger>();
+        logger.Setup(l => l.BeginScope(It.IsAny<IReadOnlyDictionary<string, object>>()))
+            .Callback<IReadOnlyDictionary<string, object>>(state => captured = state)
+            .Returns(Mock.Of<IDisposable>());
+
+        DomainLogScope.Begin(logger.Object, ObservabilityEventNames.JobSucesso, Guid.NewGuid(), 12.5);
+
+        Assert.NotNull(captured);
+        Assert.Equal(12.5, captured!["duracaoSegundos"]);
+    }
 }
