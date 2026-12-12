@@ -153,16 +153,82 @@ public sealed class ExecutarProcessamentoCommandHandlerTests
         Assert.Equal(1, entity.Tentativas);
     }
 
+    [Theory]
+    [InlineData(4)]
+    [InlineData(5)]
+    [InlineData(6)]
+    public async Task Handle_CancelamentoNoMeioDoStream_PublicaCanceladoEEncerraExtrator(int chamadaDoCancelamento)
+    {
+        var agora = DateTimeOffset.UtcNow;
+        var entity = Processamento.Criar(
+            Guid.NewGuid(), Guid.NewGuid(), 120, "https://signed.read", agora, 60, 1_048_576);
+        entity.TentarClaimLease("worker-a", agora, agora.AddMinutes(5));
+        var (handler, extractor) = CreateHappyPath(entity, [], cancelarNaChamada: chamadaDoCancelamento);
+
+        await handler.Handle(new ExecutarProcessamentoCommand(entity.VideoId), CancellationToken.None);
+
+        Assert.Equal(StatusProcessamento.Cancelado, entity.Status);
+        Assert.True(extractor.Encerrado);
+    }
+
+    [Fact]
+    public async Task Handle_LeasePerdidoNoMeioDoStream_EncerraSemConcluir()
+    {
+        var agora = DateTimeOffset.UtcNow;
+        var entity = Processamento.Criar(
+            Guid.NewGuid(), Guid.NewGuid(), 120, "https://signed.read", agora, 60, 1_048_576);
+        entity.TentarClaimLease("worker-a", agora, agora.AddMinutes(5));
+        var (handler, extractor) = CreateHappyPath(entity, [], perderLeaseNaRenovacao: 2);
+
+        await handler.Handle(new ExecutarProcessamentoCommand(entity.VideoId), CancellationToken.None);
+
+        Assert.NotEqual(StatusProcessamento.Sucesso, entity.Status);
+        Assert.Equal(0, entity.UltimoFrameProcessado);
+        Assert.True(extractor.Encerrado);
+    }
+
+    [Fact]
+    public async Task Handle_ExtratorEntregaFrameForaDeOrdem_RegistraTentativaComFalha()
+    {
+        var agora = DateTimeOffset.UtcNow;
+        var entity = Processamento.Criar(
+            Guid.NewGuid(), Guid.NewGuid(), 120, "https://signed.read", agora, 60, 1_048_576);
+        entity.TentarClaimLease("worker-a", agora, agora.AddMinutes(5));
+        var (handler, _) = CreateHappyPath(entity, [], sequencia: [0, 60, 90]);
+
+        await handler.Handle(new ExecutarProcessamentoCommand(entity.VideoId), CancellationToken.None);
+
+        Assert.NotEqual(StatusProcessamento.Sucesso, entity.Status);
+        Assert.Equal(1, entity.Tentativas);
+        Assert.Equal(0, entity.UltimoFrameProcessado);
+    }
+
     private static (ExecutarProcessamentoCommandHandler Handler, FakeFrameExtractor Extractor) CreateHappyPath(
         Processamento entity,
         List<string> uploads,
-        int? extractorTotalFrames = null)
+        int? extractorTotalFrames = null,
+        int? cancelarNaChamada = null,
+        int? perderLeaseNaRenovacao = null,
+        IReadOnlyList<int>? sequencia = null)
     {
         var repo = new Mock<IProcessamentoRepository>();
-        SetupLeaseRenewal(repo, true);
+        var renovacoes = 0;
+        repo.Setup(r => r.RenovarLeaseAsync(
+                It.IsAny<Guid>(),
+                It.IsAny<string>(),
+                It.IsAny<DateTimeOffset>(),
+                It.IsAny<DateTimeOffset>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => ++renovacoes != perderLeaseNaRenovacao);
+        repo.Setup(r => r.GetDonoDoLeaseAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync("worker-a");
         repo.Setup(r => r.GetByVideoIdAsync(entity.VideoId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(entity);
-        SetupStatusFromEntity(repo, entity);
+        var chamadas = 0;
+        repo.Setup(r => r.GetStatusAsync(entity.VideoId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => ++chamadas >= cancelarNaChamada
+                ? StatusProcessamento.CancelamentoSolicitado
+                : entity.Status);
 
         var outbox = new Mock<IOutboxRepository>();
         outbox.Setup(o => o.AddAsync(It.IsAny<OutboxMessage>(), It.IsAny<CancellationToken>()))
@@ -175,6 +241,13 @@ public sealed class ExecutarProcessamentoCommandHandlerTests
         factory.Setup(f => f.Sucesso(It.IsAny<Processamento>(), It.IsAny<DateTimeOffset>()))
             .Returns((Processamento _, DateTimeOffset at) =>
                 OutboxMessage.Create(Guid.NewGuid(), "processamento-video-atualizado", 1, at, "{\"status\":\"sucesso\"}"));
+
+        factory.Setup(f => f.Cancelado(It.IsAny<Processamento>(), It.IsAny<DateTimeOffset>()))
+            .Returns((Processamento _, DateTimeOffset at) =>
+                OutboxMessage.Create(Guid.NewGuid(), "processamento-video-atualizado", 1, at, "{\"status\":\"cancelado\"}"));
+        factory.Setup(f => f.Falha(It.IsAny<Processamento>(), It.IsAny<string>(), It.IsAny<DateTimeOffset>()))
+            .Returns((Processamento _, string _, DateTimeOffset at) =>
+                OutboxMessage.Create(Guid.NewGuid(), "processamento-video-atualizado", 1, at, "{\"status\":\"falha\"}"));
 
         var storage = new Mock<IObjectStorage>();
         storage.Setup(s => s.ExistsAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
@@ -202,7 +275,7 @@ public sealed class ExecutarProcessamentoCommandHandlerTests
         var uow = new Mock<IUnitOfWork>();
         uow.Setup(u => u.SaveChangesAsync(It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
 
-        var extractor = new FakeFrameExtractor(extractorTotalFrames ?? entity.TotalFrames);
+        var extractor = new FakeFrameExtractor(extractorTotalFrames ?? entity.TotalFrames, sequencia);
         var handler = CreateHandler(
             repo.Object,
             outbox.Object,
