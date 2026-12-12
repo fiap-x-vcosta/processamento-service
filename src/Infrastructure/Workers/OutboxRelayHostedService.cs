@@ -1,5 +1,6 @@
 using Application.Abstractions.Persistence;
 using Application.Logging;
+using Domain.Entities;
 using BuildingBlocks.Events;
 using BuildingBlocks.Messaging;
 using BuildingBlocks.Tracing;
@@ -40,48 +41,63 @@ public sealed class OutboxRelayHostedService(
         using var scope = scopeFactory.CreateScope();
         var outbox = scope.ServiceProvider.GetRequiredService<IOutboxRepository>();
         var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
-        var unpublished = await outbox.ListUnpublishedAsync(20, cancellationToken);
-
-        foreach (var message in unpublished)
+        await using var transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
+        try
         {
-            var topicId = message.Type switch
+            var unpublished = await outbox.ListUnpublishedAsync(20, cancellationToken);
+            foreach (var message in unpublished)
             {
-                EventTypes.CancelamentoSolicitado => TopicIds.CancelamentoSolicitado,
-                EventTypes.ProcessamentoVideoAtualizado => TopicIds.ProcessamentoVideoAtualizado,
-                _ => message.Type
-            };
-
-            var attributes = new Dictionary<string, string>(StringComparer.Ordinal)
-            {
-                [PubSubAttributeNames.EventType] = message.Type
-            };
-
-            if (message.Type == EventTypes.ProcessamentoVideoAtualizado)
-            {
-                var envelope = EventJson.Deserialize<ProcessamentoVideoAtualizadoData>(message.Payload);
-                if (envelope?.Data is not null)
-                {
-                    attributes["status"] = JsonCamel(envelope.Data.Status);
-                }
-
-                AddCorrelationId(attributes, envelope?.CorrelationId);
+                await PublishAsync(message, unitOfWork, cancellationToken);
             }
-            else if (message.Type == EventTypes.CancelamentoSolicitado)
-            {
-                var envelope = EventJson.Deserialize<CancelamentoSolicitadoData>(message.Payload);
-                AddCorrelationId(attributes, envelope?.CorrelationId);
-            }
-
-            tracePropagator.Inject(attributes, topicId);
-            await transport.PublishAsync(
-                topicId,
-                message.Payload,
-                attributes,
-                cancellationToken);
-
-            message.MarkPublished(DateTimeOffset.UtcNow);
-            await unitOfWork.SaveChangesAsync(cancellationToken);
         }
+        finally
+        {
+            await transaction.CommitAsync(CancellationToken.None);
+        }
+    }
+
+    private async Task PublishAsync(
+        OutboxMessage message,
+        IUnitOfWork unitOfWork,
+        CancellationToken cancellationToken)
+    {
+        var topicId = message.Type switch
+        {
+            EventTypes.CancelamentoSolicitado => TopicIds.CancelamentoSolicitado,
+            EventTypes.ProcessamentoVideoAtualizado => TopicIds.ProcessamentoVideoAtualizado,
+            _ => message.Type
+        };
+
+        var attributes = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            [PubSubAttributeNames.EventType] = message.Type
+        };
+
+        if (message.Type == EventTypes.ProcessamentoVideoAtualizado)
+        {
+            var envelope = EventJson.Deserialize<ProcessamentoVideoAtualizadoData>(message.Payload);
+            if (envelope?.Data is not null)
+            {
+                attributes["status"] = JsonCamel(envelope.Data.Status);
+            }
+
+            AddCorrelationId(attributes, envelope?.CorrelationId);
+        }
+        else if (message.Type == EventTypes.CancelamentoSolicitado)
+        {
+            var envelope = EventJson.Deserialize<CancelamentoSolicitadoData>(message.Payload);
+            AddCorrelationId(attributes, envelope?.CorrelationId);
+        }
+
+        tracePropagator.Inject(attributes, topicId);
+        await transport.PublishAsync(
+            topicId,
+            message.Payload,
+            attributes,
+            cancellationToken);
+
+        message.MarkPublished(DateTimeOffset.UtcNow);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
     }
 
     private static void AddCorrelationId(Dictionary<string, string> attributes, string? correlationId)
