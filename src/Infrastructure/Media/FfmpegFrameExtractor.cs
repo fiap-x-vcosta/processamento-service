@@ -5,9 +5,16 @@ using Application.Abstractions.Media;
 
 namespace Infrastructure.Media;
 
-public sealed class FfmpegFrameExtractor : IFrameExtractor
+public sealed class FfmpegFrameExtractor(string ffmpegPath) : IFrameExtractor
 {
+    private const string DefaultFfmpegPath = "/usr/bin/ffmpeg";
+
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(50);
+
+    public FfmpegFrameExtractor()
+        : this(DefaultFfmpegPath)
+    {
+    }
 
     public async IAsyncEnumerable<ExtractedFrame> ExtractSampledFramesAsync(
         string sourcePath,
@@ -23,7 +30,7 @@ public sealed class FfmpegFrameExtractor : IFrameExtractor
         var step = frameStep.ToString(CultureInfo.InvariantCulture);
         var start = new ProcessStartInfo
         {
-            FileName = "/usr/bin/ffmpeg",
+            FileName = ffmpegPath,
             ArgumentList =
             {
                 "-nostdin",

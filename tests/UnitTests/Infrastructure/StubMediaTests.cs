@@ -25,6 +25,14 @@ public sealed class StubMediaTests
             }
 
             Assert.Equal([0, 30, 60], indices);
+
+            var ate = new List<int>();
+            await foreach (var frame in extractor.ExtractSampledFramesAsync("/tmp/source", dir, 12_000_000))
+            {
+                ate.Add(frame.SourceIndex);
+            }
+
+            Assert.Equal([0, 12_000_000, 24_000_000], ate);
         }
         finally
         {

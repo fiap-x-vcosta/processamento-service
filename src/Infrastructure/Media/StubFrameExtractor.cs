@@ -5,6 +5,8 @@ namespace Infrastructure.Media;
 
 public sealed class StubFrameExtractor : IFrameExtractor
 {
+    private const int MaxSourceIndex = 36_000_000;
+
     private static readonly byte[] JpegStub =
     [
         0xFF, 0xD8, 0xFF, 0xD9
@@ -19,7 +21,7 @@ public sealed class StubFrameExtractor : IFrameExtractor
         ArgumentOutOfRangeException.ThrowIfLessThan(frameStep, 1);
         Directory.CreateDirectory(outputDirectory);
 
-        for (var indice = 0; ; indice += frameStep)
+        for (var indice = 0; indice < MaxSourceIndex; indice += frameStep)
         {
             var path = Path.Combine(outputDirectory, $"{indice}.jpg");
             await File.WriteAllBytesAsync(path, JpegStub, cancellationToken);
