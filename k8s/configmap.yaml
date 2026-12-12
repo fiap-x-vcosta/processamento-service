@@ -12,7 +12,7 @@ data:
   PubSub__UseInMemory: "false"
   Checkpoint__EveryNFrames: "10"
   Worker__MaxAttempts: "5"
-  Worker__LeaseSeconds: "120"
+  Worker__LeaseSeconds: "300"
   Hosting__UploadVideoSubscriptionId: "processamento-upload-video-atualizado"
   Hosting__CancelamentoSubscriptionId: "processamento-cancelamento-solicitado"
   CLOUD_SQL_CONNECTION_NAME: "fiap-x-vcosta:us-central1:processamento-service-pg"

@@ -12,6 +12,8 @@ public static class ObservabilityEventNames
 
     public const string JobCancelado = "processamento.job.cancelado";
 
+    public const string JobLeasePerdido = "processamento.job.lease_perdido";
+
     public const string CancelamentoAceito = "processamento.cancelamento.aceito";
 
     public const string TempLimpezaFalhou = "processamento.temp.limpeza_falhou";

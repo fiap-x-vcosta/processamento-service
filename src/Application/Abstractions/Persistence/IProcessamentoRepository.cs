@@ -11,7 +11,16 @@ public interface IProcessamentoRepository
 
     Task<StatusProcessamento?> GetStatusAsync(Guid videoId, CancellationToken cancellationToken = default);
 
+    Task<string?> GetDonoDoLeaseAsync(Guid videoId, CancellationToken cancellationToken = default);
+
     Task<Processamento?> ClaimNextAsync(
+        string dono,
+        DateTimeOffset agora,
+        DateTimeOffset validoAte,
+        CancellationToken cancellationToken = default);
+
+    Task<bool> RenovarLeaseAsync(
+        Guid videoId,
         string dono,
         DateTimeOffset agora,
         DateTimeOffset validoAte,

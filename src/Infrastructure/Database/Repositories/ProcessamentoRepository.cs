@@ -28,6 +28,13 @@ public sealed class ProcessamentoRepository(AppDbContext db) : IProcessamentoRep
         return status;
     }
 
+    public Task<string?> GetDonoDoLeaseAsync(Guid videoId, CancellationToken cancellationToken = default) =>
+        db.Processamentos
+            .AsNoTracking()
+            .Where(p => p.VideoId == videoId)
+            .Select(p => p.DonoDoLease)
+            .FirstOrDefaultAsync(cancellationToken);
+
     public async Task<Processamento?> ClaimNextAsync(
         string dono,
         DateTimeOffset agora,
@@ -63,5 +70,30 @@ public sealed class ProcessamentoRepository(AppDbContext db) : IProcessamentoRep
         await db.SaveChangesAsync(cancellationToken);
         await tx.CommitAsync(cancellationToken);
         return entity;
+    }
+
+    public async Task<bool> RenovarLeaseAsync(
+        Guid videoId,
+        string dono,
+        DateTimeOffset agora,
+        DateTimeOffset validoAte,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(dono);
+
+        var atualizados = await db.Processamentos
+            .Where(p => p.VideoId == videoId
+                && p.DonoDoLease == dono
+                && p.ValidoAte != null
+                && p.ValidoAte > agora
+                && p.Status != StatusProcessamento.Sucesso
+                && p.Status != StatusProcessamento.Falha
+                && p.Status != StatusProcessamento.Cancelado)
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(p => p.ValidoAte, validoAte)
+                    .SetProperty(p => p.AtualizadoEm, agora),
+                cancellationToken);
+        return atualizados > 0;
     }
 }

@@ -13,7 +13,7 @@ public sealed class WorkerOptionsTests
         };
 
         Assert.Equal(5, options.MaxAttempts);
-        Assert.Equal(120, options.LeaseSeconds);
+        Assert.Equal(300, options.LeaseSeconds);
         Assert.Equal("test-worker", options.InstanceId);
     }
 }

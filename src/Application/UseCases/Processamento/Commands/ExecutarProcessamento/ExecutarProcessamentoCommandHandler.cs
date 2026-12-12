@@ -67,9 +67,10 @@ public sealed class ExecutarProcessamentoCommandHandler(
                     return;
                 }
 
-                agora = DateTimeOffset.UtcNow;
-                var leaseAte = agora.AddSeconds(Math.Max(30, workerOptions.Value.LeaseSeconds));
-                entity.RenovarLease(workerOptions.Value.InstanceId, agora, leaseAte);
+                if (!await TryRenovarLeaseAsync(entity, cancellationToken))
+                {
+                    return;
+                }
 
                 var indice = entity.ProximoFrameFonte;
                 var objectKey = entity.FrameObjectKey(indice);
@@ -148,6 +149,12 @@ public sealed class ExecutarProcessamentoCommandHandler(
                 return;
             }
 
+            var donoNoBanco = await processamentos.GetDonoDoLeaseAsync(request.VideoId, cancellationToken);
+            if (!string.Equals(donoNoBanco, workerOptions.Value.InstanceId, StringComparison.Ordinal))
+            {
+                return;
+            }
+
             agora = DateTimeOffset.UtcNow;
             entity.IncrementarTentativa(agora);
             entity.LiberarLease(agora);
@@ -183,12 +190,22 @@ public sealed class ExecutarProcessamentoCommandHandler(
                     break;
                 }
 
+                if (!await TryRenovarLeaseAsync(entity, cancellationToken))
+                {
+                    return;
+                }
+
                 var objectKey = entity.FrameObjectKey(indice);
                 await using var frameStream = await storage.OpenReadAsync(bucket, objectKey, cancellationToken);
                 var entry = archive.CreateEntry($"{indice}.jpg", CompressionLevel.Fastest);
                 await using var entryStream = entry.Open();
                 await frameStream.CopyToAsync(entryStream, cancellationToken);
             }
+        }
+
+        if (!await TryRenovarLeaseAsync(entity, cancellationToken))
+        {
+            return;
         }
 
         await using (var zipUpload = File.OpenRead(zipPath))
@@ -199,6 +216,11 @@ public sealed class ExecutarProcessamentoCommandHandler(
                 zipUpload,
                 "application/zip",
                 cancellationToken);
+        }
+
+        if (!await TryRenovarLeaseAsync(entity, cancellationToken))
+        {
+            return;
         }
 
         var agora = DateTimeOffset.UtcNow;
@@ -213,6 +235,28 @@ public sealed class ExecutarProcessamentoCommandHandler(
         }
 
         await LimparFramesAsync(entity, cancellationToken);
+    }
+
+    private async Task<bool> TryRenovarLeaseAsync(
+        Domain.Entities.Processamento entity,
+        CancellationToken cancellationToken)
+    {
+        var dono = workerOptions.Value.InstanceId;
+        var agora = DateTimeOffset.UtcNow;
+        var leaseAte = agora.AddSeconds(Math.Max(30, workerOptions.Value.LeaseSeconds));
+
+        if (await processamentos.RenovarLeaseAsync(entity.VideoId, dono, agora, leaseAte, cancellationToken))
+        {
+            entity.RenovarLease(dono, agora, leaseAte);
+            return true;
+        }
+
+        using (DomainLogScope.Begin(logger, ObservabilityEventNames.JobLeasePerdido, entity.VideoId))
+        {
+            logger.LogWarning("Lease do processamento perdido; execução interrompida");
+        }
+
+        return false;
     }
 
     private async Task<bool> TryAbortIfCancelRequestedAsync(
