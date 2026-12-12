@@ -109,7 +109,7 @@ public sealed class OutboxRepositoryTests : IAsyncLifetime
         await repo.AddAsync(mensagem);
         await uow.SaveChangesAsync();
 
-        await using (var tx = await uow.BeginTransactionAsync())
+        await using (await uow.BeginTransactionAsync())
         {
             var lista = await repo.ListUnpublishedAsync(10);
             lista[0].MarkPublished(DateTimeOffset.UtcNow);
