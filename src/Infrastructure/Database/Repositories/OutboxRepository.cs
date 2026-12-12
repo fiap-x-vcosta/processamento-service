@@ -16,8 +16,14 @@ public sealed class OutboxRepository(AppDbContext db) : IOutboxRepository
         int take,
         CancellationToken cancellationToken = default) =>
         await db.OutboxMessages
-            .Where(o => o.PublishedAt == null)
-            .OrderBy(o => o.OccurredAt)
-            .Take(take)
+            .FromSqlRaw(
+                """
+                SELECT * FROM outbox
+                WHERE "PublishedAt" IS NULL
+                ORDER BY "OccurredAt"
+                LIMIT {0}
+                FOR UPDATE SKIP LOCKED
+                """,
+                take)
             .ToListAsync(cancellationToken);
 }

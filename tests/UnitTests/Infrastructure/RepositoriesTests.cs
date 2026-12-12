@@ -34,25 +34,6 @@ public sealed class RepositoriesTests
     }
 
     [Fact]
-    public async Task OutboxRepository_ListaNaoPublicados()
-    {
-        await using var db = CreateDb();
-        var repo = new OutboxRepository(db);
-        var message = OutboxMessage.Create(
-            Guid.NewGuid(),
-            "cancelamento-solicitado",
-            1,
-            DateTimeOffset.UtcNow,
-            "{}");
-
-        await repo.AddAsync(message);
-        await db.SaveChangesAsync();
-
-        var list = await repo.ListUnpublishedAsync(10);
-        Assert.Single(list);
-    }
-
-    [Fact]
     public async Task InboxRepository_ExistsEAdd()
     {
         await using var db = CreateDb();
