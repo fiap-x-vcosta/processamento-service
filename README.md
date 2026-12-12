@@ -76,7 +76,7 @@ curl -fsS http://localhost:8083/processamento/health
 
 - Cloud SQL Postgres 16 privada (`db-f1-micro`, ZONAL, backups off); database/usuário `processamento`
 - Bucket Standard (ADR 001): `fiap-x-processamento-frames` (frio) + access logs; IAM `objectUser` + `serviceAccountTokenCreator` na SA `processamento-service`
-- Pub/Sub: publisher em `processamento-video-atualizado` e `cancelamento-solicitado`; subscriptions `processamento-upload-video-atualizado` e `processamento-cancelamento-solicitado` + DLQs (tópicos sobem com [`infra-events`](https://github.com/fiap-x-vcosta/infra-events))
+- Pub/Sub: publisher em `processamento-video-atualizado` e `cancelamento-solicitado`; subscriptions `processamento-upload-video-atualizado` (filtro `etapa = "persistencia" AND resultado = "sucesso"`) e `processamento-cancelamento-solicitado` + DLQs (tópicos sobem com [`infra-events`](https://github.com/fiap-x-vcosta/infra-events))
 - Secret Manager `processamento-service-app-config` (JSON): `ConnectionStrings__DefaultConnection` (`Host=127.0.0.1` via Cloud SQL Auth Proxy)
 - Apply/destroy: workflows manuais `tf-apply` / `tf-destroy` (custo; destruir após validar)
 - Deploy GKE + smoke canônico: orquestração e2e
