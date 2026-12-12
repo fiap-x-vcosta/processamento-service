@@ -206,9 +206,10 @@ public sealed class ExecutarProcessamentoCommandHandler(
         entity.LimparSignedReadUrl(agora);
         await outbox.AddAsync(eventFactory.Sucesso(entity, agora), cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
-        using (DomainLogScope.Begin(logger, ObservabilityEventNames.JobSucesso, entity.VideoId))
+        var duracaoSegundos = Math.Round((agora - entity.CriadoEm).TotalSeconds, 3);
+        using (DomainLogScope.Begin(logger, ObservabilityEventNames.JobSucesso, entity.VideoId, duracaoSegundos))
         {
-            logger.LogInformation("Processamento concluído com sucesso");
+            logger.LogInformation("Processamento concluído com sucesso em {DuracaoSegundos}s", duracaoSegundos);
         }
 
         await LimparFramesAsync(entity, cancellationToken);

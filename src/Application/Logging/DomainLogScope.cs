@@ -8,9 +8,15 @@ public static class DomainLogScope
 
     public const string EventNameKey = "eventName";
 
-    public static IDisposable? Begin(ILogger logger, string eventName, Guid? videoId = null)
+    public const string DuracaoSegundosKey = "duracaoSegundos";
+
+    public static IDisposable? Begin(
+        ILogger logger,
+        string eventName,
+        Guid? videoId = null,
+        double? duracaoSegundos = null)
     {
-        var state = new Dictionary<string, object>(2, StringComparer.Ordinal)
+        var state = new Dictionary<string, object>(3, StringComparer.Ordinal)
         {
             [EventNameKey] = eventName
         };
@@ -18,6 +24,11 @@ public static class DomainLogScope
         if (videoId is { } id)
         {
             state[VideoIdKey] = id;
+        }
+
+        if (duracaoSegundos is { } duracao)
+        {
+            state[DuracaoSegundosKey] = duracao;
         }
 
         return logger.BeginScope(state);
