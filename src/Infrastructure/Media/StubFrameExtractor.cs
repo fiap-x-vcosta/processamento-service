@@ -19,11 +19,11 @@ public sealed class StubFrameExtractor : IFrameExtractor
         ArgumentOutOfRangeException.ThrowIfLessThan(frameStep, 1);
         Directory.CreateDirectory(outputDirectory);
 
-        for (long indice = 0; indice <= int.MaxValue; indice += frameStep)
+        for (var indice = 0; ; indice += frameStep)
         {
             var path = Path.Combine(outputDirectory, $"{indice}.jpg");
             await File.WriteAllBytesAsync(path, JpegStub, cancellationToken);
-            yield return new ExtractedFrame((int)indice, path);
+            yield return new ExtractedFrame(indice, path);
         }
     }
 }
