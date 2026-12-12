@@ -149,6 +149,12 @@ public sealed class ExecutarProcessamentoCommandHandler(
                 return;
             }
 
+            var donoNoBanco = await processamentos.GetDonoDoLeaseAsync(request.VideoId, cancellationToken);
+            if (!string.Equals(donoNoBanco, workerOptions.Value.InstanceId, StringComparison.Ordinal))
+            {
+                return;
+            }
+
             agora = DateTimeOffset.UtcNow;
             entity.IncrementarTentativa(agora);
             entity.LiberarLease(agora);
@@ -238,10 +244,10 @@ public sealed class ExecutarProcessamentoCommandHandler(
         var dono = workerOptions.Value.InstanceId;
         var agora = DateTimeOffset.UtcNow;
         var leaseAte = agora.AddSeconds(Math.Max(30, workerOptions.Value.LeaseSeconds));
-        entity.RenovarLease(dono, agora, leaseAte);
 
         if (await processamentos.RenovarLeaseAsync(entity.VideoId, dono, agora, leaseAte, cancellationToken))
         {
+            entity.RenovarLease(dono, agora, leaseAte);
             return true;
         }
 

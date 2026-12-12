@@ -422,6 +422,45 @@ public sealed class ExecutarProcessamentoCommandHandlerTests
     }
 
     [Fact]
+    public async Task Handle_FalhaMasLeaseDeOutroWorker_NaoMexeNoJob()
+    {
+        var agora = DateTimeOffset.UtcNow;
+        var entity = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 100, "https://signed.read", agora);
+        entity.TentarClaimLease("worker-a", agora, agora.AddMinutes(5));
+
+        var repo = new Mock<IProcessamentoRepository>();
+        SetupLeaseRenewal(repo, true);
+        repo.Setup(r => r.GetDonoDoLeaseAsync(entity.VideoId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync("worker-b");
+        repo.Setup(r => r.GetByVideoIdAsync(entity.VideoId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(entity);
+        SetupStatusFromEntity(repo, entity);
+
+        var downloader = new Mock<IOriginalDownloader>();
+        downloader.Setup(d => d.DownloadToFileAsync(
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new IOException("download failed"));
+
+        var uow = new Mock<IUnitOfWork>(MockBehavior.Strict);
+        var handler = CreateHandler(
+            repo.Object,
+            Mock.Of<IOutboxRepository>(MockBehavior.Strict),
+            uow.Object,
+            Mock.Of<IObjectStorage>(),
+            downloader.Object,
+            Mock.Of<IFrameExtractor>(),
+            Mock.Of<IProcessamentoEventFactory>());
+
+        await handler.Handle(new ExecutarProcessamentoCommand(entity.VideoId), CancellationToken.None);
+
+        Assert.Equal(0, entity.Tentativas);
+        Assert.Equal("worker-a", entity.DonoDoLease);
+        Assert.NotEqual(StatusProcessamento.Falha, entity.Status);
+    }
+
+    [Fact]
     public async Task Handle_FalhaAtingeMaxAttempts_MarcaFalha()
     {
         var agora = DateTimeOffset.UtcNow;
@@ -606,7 +645,8 @@ public sealed class ExecutarProcessamentoCommandHandlerTests
         await handler.Handle(new ExecutarProcessamentoCommand(Guid.NewGuid()), CancellationToken.None);
     }
 
-    private static void SetupLeaseRenewal(Mock<IProcessamentoRepository> repo, bool renovado) =>
+    private static void SetupLeaseRenewal(Mock<IProcessamentoRepository> repo, bool renovado)
+    {
         repo.Setup(r => r.RenovarLeaseAsync(
                 It.IsAny<Guid>(),
                 It.IsAny<string>(),
@@ -614,6 +654,9 @@ public sealed class ExecutarProcessamentoCommandHandlerTests
                 It.IsAny<DateTimeOffset>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(renovado);
+        repo.Setup(r => r.GetDonoDoLeaseAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync("worker-a");
+    }
 
     private static void SetupStatusFromEntity(Mock<IProcessamentoRepository> repo, Processamento entity) =>
         repo.Setup(r => r.GetStatusAsync(entity.VideoId, It.IsAny<CancellationToken>()))

@@ -28,6 +28,13 @@ public sealed class ProcessamentoRepository(AppDbContext db) : IProcessamentoRep
         return status;
     }
 
+    public Task<string?> GetDonoDoLeaseAsync(Guid videoId, CancellationToken cancellationToken = default) =>
+        db.Processamentos
+            .AsNoTracking()
+            .Where(p => p.VideoId == videoId)
+            .Select(p => p.DonoDoLease)
+            .FirstOrDefaultAsync(cancellationToken);
+
     public async Task<Processamento?> ClaimNextAsync(
         string dono,
         DateTimeOffset agora,

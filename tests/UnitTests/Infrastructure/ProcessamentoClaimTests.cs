@@ -181,6 +181,24 @@ public sealed class ProcessamentoClaimTests : IAsyncLifetime
         Assert.False(renovado);
     }
 
+    [Fact]
+    public async Task GetDonoDoLeaseAsync_RetornaDonoAtual()
+    {
+        await using var db = await CreateMigratedDbAsync();
+        var repo = new ProcessamentoRepository(db);
+        var agora = DateTimeOffset.UtcNow;
+        var entity = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 90, "https://signed.read", agora);
+        Assert.True(entity.TentarClaimLease("worker-a", agora, agora.AddMinutes(2)));
+        await repo.AddAsync(entity);
+        await db.SaveChangesAsync();
+
+        var dono = await repo.GetDonoDoLeaseAsync(entity.VideoId);
+        var inexistente = await repo.GetDonoDoLeaseAsync(Guid.NewGuid());
+
+        Assert.Equal("worker-a", dono);
+        Assert.Null(inexistente);
+    }
+
     private async Task<AppDbContext> CreateMigratedDbAsync()
     {
         var options = new DbContextOptionsBuilder<AppDbContext>()
