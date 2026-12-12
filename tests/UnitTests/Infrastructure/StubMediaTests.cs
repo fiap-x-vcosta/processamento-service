@@ -6,22 +6,31 @@ namespace UnitTests.Infrastructure;
 public sealed class StubMediaTests
 {
     [Fact]
-    public async Task StubFrameExtractor_EscreveJpeg()
+    public async Task StubFrameExtractor_EmiteFramesEmOrdemComPasso()
     {
-        var path = Path.Combine(Path.GetTempPath(), $"frame-{Guid.NewGuid():N}.jpg");
+        var dir = Path.Combine(Path.GetTempPath(), $"frames-{Guid.NewGuid():N}");
         try
         {
             var extractor = new StubFrameExtractor();
-            await extractor.ExtractFrameJpegAsync("/tmp/source", 0, path);
+            var indices = new List<int>();
 
-            Assert.True(File.Exists(path));
-            Assert.True(new FileInfo(path).Length > 0);
+            await foreach (var frame in extractor.ExtractSampledFramesAsync("/tmp/source", dir, 30))
+            {
+                Assert.True(new FileInfo(frame.Path).Length > 0);
+                indices.Add(frame.SourceIndex);
+                if (indices.Count == 3)
+                {
+                    break;
+                }
+            }
+
+            Assert.Equal([0, 30, 60], indices);
         }
         finally
         {
-            if (File.Exists(path))
+            if (Directory.Exists(dir))
             {
-                File.Delete(path);
+                Directory.Delete(dir, recursive: true);
             }
         }
     }

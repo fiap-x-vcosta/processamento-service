@@ -2,9 +2,11 @@ namespace Application.Abstractions.Media;
 
 public interface IFrameExtractor
 {
-    Task ExtractFrameJpegAsync(
+    IAsyncEnumerable<ExtractedFrame> ExtractSampledFramesAsync(
         string sourcePath,
-        int frameIndex,
-        string outputPath,
+        string outputDirectory,
+        int frameStep,
         CancellationToken cancellationToken = default);
 }
+
+public sealed record ExtractedFrame(int SourceIndex, string Path);

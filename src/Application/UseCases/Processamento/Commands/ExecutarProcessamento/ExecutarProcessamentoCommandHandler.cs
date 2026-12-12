@@ -54,75 +54,10 @@ public sealed class ExecutarProcessamentoCommandHandler(
         {
             await downloader.DownloadToFileAsync(entity.SignedReadUrl, sourcePath, cancellationToken);
 
-            var samplesSinceCheckpoint = 0;
-            var everyN = Math.Max(1, checkpointOptions.Value.EveryNFrames);
-            var bucket = storageOptions.Value.FramesBucket;
-
-            while (!entity.ExtracaoCompleta)
+            if (!entity.ExtracaoCompleta
+                && !await ExtrairFramesAsync(entity, sourcePath, Path.Combine(workDir, "frames"), cancellationToken))
             {
-                cancellationToken.ThrowIfCancellationRequested();
-
-                if (await TryAbortIfCancelRequestedAsync(entity, cancellationToken))
-                {
-                    return;
-                }
-
-                if (!await TryRenovarLeaseAsync(entity, cancellationToken))
-                {
-                    return;
-                }
-
-                var indice = entity.ProximoFrameFonte;
-                var objectKey = entity.FrameObjectKey(indice);
-                var localFrame = Path.Combine(workDir, $"{indice}.jpg");
-
-                if (!await storage.ExistsAsync(bucket, objectKey, cancellationToken))
-                {
-                    await frameExtractor.ExtractFrameJpegAsync(
-                        sourcePath,
-                        indice,
-                        localFrame,
-                        cancellationToken);
-                    if (await TryAbortIfCancelRequestedAsync(entity, cancellationToken))
-                    {
-                        return;
-                    }
-
-                    await using (var fs = File.OpenRead(localFrame))
-                    {
-                        await storage.UploadAsync(bucket, objectKey, fs, "image/jpeg", cancellationToken);
-                    }
-                }
-
-                if (await TryAbortIfCancelRequestedAsync(entity, cancellationToken))
-                {
-                    return;
-                }
-
-                var eraPrimeiro = entity.UltimoFrameProcessado < 0;
-                entity.ConfirmarFrameFonte(indice, DateTimeOffset.UtcNow);
-                if (eraPrimeiro)
-                {
-                    await outbox.AddAsync(
-                        eventFactory.Iniciado(entity, DateTimeOffset.UtcNow),
-                        cancellationToken);
-                    using (DomainLogScope.Begin(logger, ObservabilityEventNames.JobIniciado, entity.VideoId))
-                    {
-                        logger.LogInformation("Processamento iniciado");
-                    }
-                }
-
-                samplesSinceCheckpoint++;
-                if (eraPrimeiro || samplesSinceCheckpoint >= everyN || entity.ExtracaoCompleta)
-                {
-                    if (await TryAbortIfCancelRequestedAsync(entity, cancellationToken))
-                    {
-                        return;
-                    }
-
-                    await unitOfWork.SaveChangesAsync(cancellationToken);
-                    samplesSinceCheckpoint = 0;
-                }
+                return;
             }
 
             if (await TryAbortIfCancelRequestedAsync(entity, cancellationToken))
@@ -171,6 +106,110 @@ public sealed class ExecutarProcessamentoCommandHandler(
         {
             TryDeleteDirectory(workDir, request.VideoId);
         }
+    }
+
+    private async Task<bool> ExtrairFramesAsync(
+        Domain.Entities.Processamento entity,
+        string sourcePath,
+        string framesDir,
+        CancellationToken cancellationToken)
+    {
+        var samplesSinceCheckpoint = 0;
+        var everyN = Math.Max(1, checkpointOptions.Value.EveryNFrames);
+        var bucket = storageOptions.Value.FramesBucket;
+
+        if (await TryAbortIfCancelRequestedAsync(entity, cancellationToken)
+            || !await TryRenovarLeaseAsync(entity, cancellationToken))
+        {
+            return false;
+        }
+
+        var verificado = true;
+        await foreach (var frame in frameExtractor.ExtractSampledFramesAsync(
+                           sourcePath,
+                           framesDir,
+                           Domain.Entities.Processamento.FramesPorAmostra,
+                           cancellationToken))
+        {
+            if (frame.SourceIndex < entity.ProximoFrameFonte)
+            {
+                File.Delete(frame.Path);
+                continue;
+            }
+
+            if (!verificado
+                && (await TryAbortIfCancelRequestedAsync(entity, cancellationToken)
+                    || !await TryRenovarLeaseAsync(entity, cancellationToken)))
+            {
+                return false;
+            }
+
+            verificado = false;
+            var indice = entity.ProximoFrameFonte;
+            if (frame.SourceIndex != indice)
+            {
+                throw new InvalidOperationException(
+                    $"ffmpeg entregou o frame {frame.SourceIndex}, esperado {indice}.");
+            }
+
+            var objectKey = entity.FrameObjectKey(indice);
+            if (!await storage.ExistsAsync(bucket, objectKey, cancellationToken))
+            {
+                if (await TryAbortIfCancelRequestedAsync(entity, cancellationToken))
+                {
+                    return false;
+                }
+
+                await using (var fs = File.OpenRead(frame.Path))
+                {
+                    await storage.UploadAsync(bucket, objectKey, fs, "image/jpeg", cancellationToken);
+                }
+            }
+
+            File.Delete(frame.Path);
+
+            if (await TryAbortIfCancelRequestedAsync(entity, cancellationToken))
+            {
+                return false;
+            }
+
+            var eraPrimeiro = entity.UltimoFrameProcessado < 0;
+            entity.ConfirmarFrameFonte(indice, DateTimeOffset.UtcNow);
+            if (eraPrimeiro)
+            {
+                await outbox.AddAsync(
+                    eventFactory.Iniciado(entity, DateTimeOffset.UtcNow),
+                    cancellationToken);
+                using (DomainLogScope.Begin(logger, ObservabilityEventNames.JobIniciado, entity.VideoId))
+                {
+                    logger.LogInformation("Processamento iniciado");
+                }
+            }
+
+            samplesSinceCheckpoint++;
+            if (eraPrimeiro || samplesSinceCheckpoint >= everyN || entity.ExtracaoCompleta)
+            {
+                if (await TryAbortIfCancelRequestedAsync(entity, cancellationToken))
+                {
+                    return false;
+                }
+
+                await unitOfWork.SaveChangesAsync(cancellationToken);
+                samplesSinceCheckpoint = 0;
+            }
+
+            if (entity.ExtracaoCompleta)
+            {
+                break;
+            }
+        }
+
+        if (!entity.ExtracaoCompleta)
+        {
+            throw new InvalidOperationException("ffmpeg terminou sem extrair todas as amostras previstas.");
+        }
+
+        return true;
     }
 
     private async Task GerarZipEConcluirAsync(
