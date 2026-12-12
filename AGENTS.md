@@ -40,7 +40,7 @@ dotnet test tests/UnitTests/UnitTests.csproj -c Release \
  /p:CollectCoverage=true \
  /p:CoverletOutputFormat=cobertura \
  /p:Include=[Domain]*%2c[Application]*%2c[Infrastructure]*%2c[Api]* \
- /p:ExcludeByFile=**/Program.cs%2c**/ServiceCollectionExtensions.cs%2c**/WebApplicationExtensions.cs%2c**/Migrations/**/*.cs%2c**/GcsObjectStorage.cs%2c**/OutboxRelayHostedService.cs%2c**/ProcessamentoWorkerHostedService.cs%2c**/FfmpegFrameExtractor.cs%2c**/HttpOriginalDownloader.cs%2c**/UploadVideoAtualizadoConsumer.cs%2c**/CancelamentoSolicitadoConsumer.cs%2c**/AppDbContextFactory.cs \
+ /p:ExcludeByFile=**/Program.cs%2c**/ServiceCollectionExtensions.cs%2c**/WebApplicationExtensions.cs%2c**/Migrations/**/*.cs%2c**/GcsObjectStorage.cs%2c**/OutboxRelayHostedService.cs%2c**/ProcessamentoWorkerHostedService.cs%2c**/HttpOriginalDownloader.cs%2c**/UploadVideoAtualizadoConsumer.cs%2c**/CancelamentoSolicitadoConsumer.cs%2c**/AppDbContextFactory.cs \
  /p:Threshold=80 \
  /p:ThresholdType=line%2Cbranch \
  /p:ThresholdStat=minimum
