@@ -95,7 +95,7 @@ public sealed class ExecutarProcessamentoCommandHandler(
             entity.LiberarLease(agora);
             if (entity.Tentativas >= workerOptions.Value.MaxAttempts)
             {
-                await FinalizarFalhaAsync(entity, ex.Message, agora, cancellationToken);
+                await FinalizarFalhaAsync(entity, MotivoFalhaUsuario.FromException(ex), agora, cancellationToken);
             }
             else
             {

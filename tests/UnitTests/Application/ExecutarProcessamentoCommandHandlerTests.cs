@@ -1,3 +1,6 @@
+using System.Net;
+using System.Net.Http;
+using Application;
 using Application.Abstractions.Media;
 using Application.Abstractions.Messaging;
 using Application.Abstractions.Persistence;
@@ -657,8 +660,10 @@ public sealed class ExecutarProcessamentoCommandHandlerTests
         outbox.Setup(o => o.AddAsync(It.IsAny<OutboxMessage>(), It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
 
+        string? motivoCapturado = null;
         var factory = new Mock<IProcessamentoEventFactory>();
         factory.Setup(f => f.Falha(It.IsAny<Processamento>(), It.IsAny<string>(), It.IsAny<DateTimeOffset>()))
+            .Callback<Processamento, string, DateTimeOffset>((_, motivo, _) => motivoCapturado = motivo)
             .Returns((Processamento _, string _, DateTimeOffset at) =>
                 OutboxMessage.Create(Guid.NewGuid(), "processamento-video-atualizado", 1, at, "{}"));
 
@@ -667,7 +672,10 @@ public sealed class ExecutarProcessamentoCommandHandlerTests
                 It.IsAny<string>(),
                 It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new IOException("download failed"));
+            .ThrowsAsync(new HttpRequestException(
+                "Response status code does not indicate success: 404 (Not Found).",
+                null,
+                HttpStatusCode.NotFound));
 
         var handler = CreateHandler(
             repo.Object,
@@ -683,6 +691,8 @@ public sealed class ExecutarProcessamentoCommandHandlerTests
 
         Assert.Equal(StatusProcessamento.Falha, entity.Status);
         Assert.Equal(3, entity.Tentativas);
+        Assert.Equal(MotivoFalhaUsuario.OriginalIndisponivel, entity.MotivoFalha);
+        Assert.Equal(MotivoFalhaUsuario.OriginalIndisponivel, motivoCapturado);
     }
 
     [Fact]
