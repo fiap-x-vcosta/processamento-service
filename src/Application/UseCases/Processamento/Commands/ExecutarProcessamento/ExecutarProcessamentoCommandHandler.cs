@@ -54,10 +54,14 @@ public sealed class ExecutarProcessamentoCommandHandler(
         {
             await downloader.DownloadToFileAsync(entity.SignedReadUrl, sourcePath, cancellationToken);
 
-            if (!entity.ExtracaoCompleta
-                && !await ExtrairFramesAsync(entity, sourcePath, Path.Combine(workDir, "frames"), cancellationToken))
+            DateTimeOffset? inicioExtracao = null;
+            if (!entity.ExtracaoCompleta)
             {
-                return;
+                inicioExtracao = DateTimeOffset.UtcNow;
+                if (!await ExtrairFramesAsync(entity, sourcePath, Path.Combine(workDir, "frames"), cancellationToken))
+                {
+                    return;
+                }
             }
 
             if (await TryAbortIfCancelRequestedAsync(entity, cancellationToken))
@@ -68,6 +72,21 @@ public sealed class ExecutarProcessamentoCommandHandler(
             if (entity.Status is StatusProcessamento.ExtraindoFrames)
             {
                 var agoraCriandoZip = DateTimeOffset.UtcNow;
+                if (inicioExtracao is { } inicio)
+                {
+                    var duracaoExtracao = Math.Round((agoraCriandoZip - inicio).TotalSeconds, 3);
+                    using (DomainLogScope.Begin(
+                               logger,
+                               ObservabilityEventNames.FaseExtraindoFrames,
+                               entity.VideoId,
+                               duracaoExtracao))
+                    {
+                        logger.LogInformation(
+                            "Fase extraindo frames concluída em {DuracaoSegundos}s",
+                            duracaoExtracao);
+                    }
+                }
+
                 entity.MarcarCriandoZip(agoraCriandoZip);
                 await outbox.AddAsync(eventFactory.CriandoZip(entity, agoraCriandoZip), cancellationToken);
                 await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -230,6 +249,7 @@ public sealed class ExecutarProcessamentoCommandHandler(
         string workDir,
         CancellationToken cancellationToken)
     {
+        var inicioZip = DateTimeOffset.UtcNow;
         var bucket = storageOptions.Value.FramesBucket;
         var zipPath = Path.Combine(workDir, "frames.zip");
         await using (var zipFs = File.Create(zipPath))
@@ -280,6 +300,17 @@ public sealed class ExecutarProcessamentoCommandHandler(
         entity.LimparSignedReadUrl(agora);
         await outbox.AddAsync(eventFactory.Sucesso(entity, agora), cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        var duracaoZip = Math.Round((agora - inicioZip).TotalSeconds, 3);
+        using (DomainLogScope.Begin(
+                   logger,
+                   ObservabilityEventNames.FaseCriandoZip,
+                   entity.VideoId,
+                   duracaoZip))
+        {
+            logger.LogInformation("Fase criando zip concluída em {DuracaoSegundos}s", duracaoZip);
+        }
+
         var duracaoSegundos = Math.Round((agora - entity.CriadoEm).TotalSeconds, 3);
         using (DomainLogScope.Begin(
                    logger,

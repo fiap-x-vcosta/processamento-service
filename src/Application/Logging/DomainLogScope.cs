@@ -22,7 +22,7 @@ public static class DomainLogScope
         double? razaoPorDuracaoVideo = null,
         double? segundosPorMb = null)
     {
-        var state = new Dictionary<string, object>(3, StringComparer.Ordinal)
+        var state = new Dictionary<string, object>(5, StringComparer.Ordinal)
         {
             [EventNameKey] = eventName
         };

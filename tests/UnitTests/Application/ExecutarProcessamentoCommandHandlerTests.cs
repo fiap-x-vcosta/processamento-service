@@ -92,6 +92,16 @@ public sealed class ExecutarProcessamentoCommandHandlerTests
         Assert.Equal(StatusProcessamento.Sucesso, entity.Status);
         Assert.Null(entity.SignedReadUrl);
         Assert.Equal(3, outboxMessages.Count);
+        var extraindo = Assert.Single(
+            logger.Scopes,
+            scope => Equals(scope["eventName"], "processamento.fase.extraindo_frames"));
+        Assert.Equal(entity.VideoId, extraindo["videoId"]);
+        Assert.True(Assert.IsType<double>(extraindo["duracaoSegundos"]) >= 0);
+        var criandoZip = Assert.Single(
+            logger.Scopes,
+            scope => Equals(scope["eventName"], "processamento.fase.criando_zip"));
+        Assert.Equal(entity.VideoId, criandoZip["videoId"]);
+        Assert.True(Assert.IsType<double>(criandoZip["duracaoSegundos"]) >= 0);
         var sucesso = Assert.Single(
             logger.Scopes,
             scope => Equals(scope["eventName"], "processamento.job.sucesso"));

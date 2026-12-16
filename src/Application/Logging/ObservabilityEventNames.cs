@@ -6,6 +6,10 @@ public static class ObservabilityEventNames
 
     public const string JobIniciado = "processamento.job.iniciado";
 
+    public const string FaseExtraindoFrames = "processamento.fase.extraindo_frames";
+
+    public const string FaseCriandoZip = "processamento.fase.criando_zip";
+
     public const string JobSucesso = "processamento.job.sucesso";
 
     public const string JobFalha = "processamento.job.falha";
