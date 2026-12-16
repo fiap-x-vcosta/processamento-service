@@ -17,6 +17,7 @@ public sealed class ObterZipUrlQueryHandlerExtraTests
         var agora = DateTimeOffset.UtcNow;
         var entity = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 30, "https://signed.read", agora);
         entity.ConfirmarFrameFonte(0, agora);
+        entity.MarcarCriandoZip(agora);
         entity.MarcarSucesso(agora);
 
         var repo = new Mock<IProcessamentoRepository>();
@@ -41,6 +42,7 @@ public sealed class ObterZipUrlQueryHandlerExtraTests
         var userId = Guid.NewGuid();
         var entity = Processamento.Criar(Guid.NewGuid(), userId, 30, "https://signed.read", agora);
         entity.ConfirmarFrameFonte(0, agora);
+        entity.MarcarCriandoZip(agora);
         entity.MarcarSucesso(agora);
 
         var repo = new Mock<IProcessamentoRepository>();

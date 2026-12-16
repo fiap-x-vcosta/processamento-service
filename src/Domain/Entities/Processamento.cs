@@ -230,13 +230,13 @@ public sealed class Processamento
                     "O primeiro frame processado deve ser o índice 0 da fonte.");
             }
 
-            Status = StatusProcessamento.Processando;
+            Status = StatusProcessamento.ExtraindoFrames;
             MotivoFalha = null;
         }
         else
         {
             EnsureStatus(
-                StatusProcessamento.Processando,
+                StatusProcessamento.ExtraindoFrames,
                 StatusProcessamento.CancelamentoSolicitado);
         }
 
@@ -246,14 +246,36 @@ public sealed class Processamento
 
     public void SolicitarCancelamento(DateTimeOffset agora)
     {
-        EnsureStatus(StatusProcessamento.Enfileirado, StatusProcessamento.Processando);
+        EnsureStatus(
+            StatusProcessamento.Enfileirado,
+            StatusProcessamento.ExtraindoFrames,
+            StatusProcessamento.CriandoZip);
         Status = StatusProcessamento.CancelamentoSolicitado;
+        AtualizadoEm = agora;
+    }
+
+    public void MarcarCriandoZip(DateTimeOffset agora)
+    {
+        if (Status is StatusProcessamento.CriandoZip)
+        {
+            return;
+        }
+
+        EnsureStatus(StatusProcessamento.ExtraindoFrames);
+
+        if (!ExtracaoCompleta)
+        {
+            throw new BusinessRuleException("CriandoZip exige cobertura da amostragem na fonte.");
+        }
+
+        Status = StatusProcessamento.CriandoZip;
+        MotivoFalha = null;
         AtualizadoEm = agora;
     }
 
     public void MarcarSucesso(DateTimeOffset agora)
     {
-        EnsureStatus(StatusProcessamento.Processando);
+        EnsureStatus(StatusProcessamento.CriandoZip);
 
         if (!ExtracaoCompleta)
         {
@@ -271,7 +293,8 @@ public sealed class Processamento
         EnsureMotivo(motivo);
         EnsureStatus(
             StatusProcessamento.Enfileirado,
-            StatusProcessamento.Processando,
+            StatusProcessamento.ExtraindoFrames,
+            StatusProcessamento.CriandoZip,
             StatusProcessamento.CancelamentoSolicitado);
         Status = StatusProcessamento.Falha;
         MotivoFalha = motivo;
@@ -283,7 +306,8 @@ public sealed class Processamento
     {
         EnsureStatus(
             StatusProcessamento.Enfileirado,
-            StatusProcessamento.Processando,
+            StatusProcessamento.ExtraindoFrames,
+            StatusProcessamento.CriandoZip,
             StatusProcessamento.CancelamentoSolicitado);
         Status = StatusProcessamento.Cancelado;
         MotivoFalha = null;

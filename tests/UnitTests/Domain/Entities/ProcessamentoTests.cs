@@ -110,7 +110,7 @@ public sealed class ProcessamentoTests
         proc.TentarClaimLease("worker-a", Agora, Agora.AddMinutes(1));
 
         proc.ConfirmarFrameFonte(0, Agora);
-        Assert.Equal(StatusProcessamento.Processando, proc.Status);
+        Assert.Equal(StatusProcessamento.ExtraindoFrames, proc.Status);
         Assert.Equal(1, proc.ProgressoPercentual);
 
         proc.ConfirmarFrameFonte(30, Agora);
@@ -119,6 +119,8 @@ public sealed class ProcessamentoTests
 
         Assert.True(proc.ExtracaoCompleta);
         Assert.Equal(100, proc.ProgressoPercentual);
+        proc.MarcarCriandoZip(Agora);
+        Assert.Equal(StatusProcessamento.CriandoZip, proc.Status);
         proc.MarcarSucesso(Agora);
 
         Assert.Equal(StatusProcessamento.Sucesso, proc.Status);

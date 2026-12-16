@@ -18,7 +18,7 @@ namespace UnitTests.Application;
 public sealed class ExecutarProcessamentoCommandHandlerTests
 {
     [Fact]
-    public async Task Handle_FluxoFeliz_PublicaIniciadoESucesso()
+    public async Task Handle_FluxoFeliz_PublicaIniciadoCriandoZipESucesso()
     {
         var agora = DateTimeOffset.UtcNow;
         var entity = Processamento.Criar(
@@ -41,6 +41,9 @@ public sealed class ExecutarProcessamentoCommandHandlerTests
         factory.Setup(f => f.Iniciado(It.IsAny<Processamento>(), It.IsAny<DateTimeOffset>()))
             .Returns((Processamento _, DateTimeOffset at) =>
                 OutboxMessage.Create(Guid.NewGuid(), "processamento-video-atualizado", 1, at, "{\"status\":\"iniciado\"}"));
+        factory.Setup(f => f.CriandoZip(It.IsAny<Processamento>(), It.IsAny<DateTimeOffset>()))
+            .Returns((Processamento _, DateTimeOffset at) =>
+                OutboxMessage.Create(Guid.NewGuid(), "processamento-video-atualizado", 1, at, "{\"status\":\"criandoZip\"}"));
         factory.Setup(f => f.Sucesso(It.IsAny<Processamento>(), It.IsAny<DateTimeOffset>()))
             .Returns((Processamento _, DateTimeOffset at) =>
                 OutboxMessage.Create(Guid.NewGuid(), "processamento-video-atualizado", 1, at, "{\"status\":\"sucesso\"}"));
@@ -88,7 +91,7 @@ public sealed class ExecutarProcessamentoCommandHandlerTests
 
         Assert.Equal(StatusProcessamento.Sucesso, entity.Status);
         Assert.Null(entity.SignedReadUrl);
-        Assert.Equal(2, outboxMessages.Count);
+        Assert.Equal(3, outboxMessages.Count);
         var sucesso = Assert.Single(
             logger.Scopes,
             scope => Equals(scope["eventName"], "processamento.job.sucesso"));
@@ -242,6 +245,9 @@ public sealed class ExecutarProcessamentoCommandHandlerTests
         factory.Setup(f => f.Iniciado(It.IsAny<Processamento>(), It.IsAny<DateTimeOffset>()))
             .Returns((Processamento _, DateTimeOffset at) =>
                 OutboxMessage.Create(Guid.NewGuid(), "processamento-video-atualizado", 1, at, "{\"status\":\"iniciado\"}"));
+        factory.Setup(f => f.CriandoZip(It.IsAny<Processamento>(), It.IsAny<DateTimeOffset>()))
+            .Returns((Processamento _, DateTimeOffset at) =>
+                OutboxMessage.Create(Guid.NewGuid(), "processamento-video-atualizado", 1, at, "{\"status\":\"criandoZip\"}"));
         factory.Setup(f => f.Sucesso(It.IsAny<Processamento>(), It.IsAny<DateTimeOffset>()))
             .Returns((Processamento _, DateTimeOffset at) =>
                 OutboxMessage.Create(Guid.NewGuid(), "processamento-video-atualizado", 1, at, "{\"status\":\"sucesso\"}"));
@@ -442,7 +448,7 @@ public sealed class ExecutarProcessamentoCommandHandlerTests
             {
                 statusCalls++;
                 return statusCalls == 1
-                    ? StatusProcessamento.Processando
+                    ? StatusProcessamento.ExtraindoFrames
                     : StatusProcessamento.CancelamentoSolicitado;
             });
 
@@ -513,7 +519,7 @@ public sealed class ExecutarProcessamentoCommandHandlerTests
             {
                 statusCalls++;
                 return statusCalls <= 3
-                    ? StatusProcessamento.Processando
+                    ? StatusProcessamento.ExtraindoFrames
                     : StatusProcessamento.CancelamentoSolicitado;
             });
 
@@ -526,6 +532,9 @@ public sealed class ExecutarProcessamentoCommandHandlerTests
         factory.Setup(f => f.Iniciado(It.IsAny<Processamento>(), It.IsAny<DateTimeOffset>()))
             .Returns((Processamento _, DateTimeOffset at) =>
                 OutboxMessage.Create(Guid.NewGuid(), "processamento-video-atualizado", 1, at, "{\"status\":\"iniciado\"}"));
+        factory.Setup(f => f.CriandoZip(It.IsAny<Processamento>(), It.IsAny<DateTimeOffset>()))
+            .Returns((Processamento _, DateTimeOffset at) =>
+                OutboxMessage.Create(Guid.NewGuid(), "processamento-video-atualizado", 1, at, "{\"status\":\"criandoZip\"}"));
         factory.Setup(f => f.Cancelado(It.IsAny<Processamento>(), It.IsAny<DateTimeOffset>()))
             .Returns((Processamento _, DateTimeOffset at) =>
                 OutboxMessage.Create(Guid.NewGuid(), "processamento-video-atualizado", 1, at, "{\"status\":\"cancelado\"}"));
@@ -758,6 +767,9 @@ public sealed class ExecutarProcessamentoCommandHandlerTests
         factory.Setup(f => f.Iniciado(It.IsAny<Processamento>(), It.IsAny<DateTimeOffset>()))
             .Returns((Processamento _, DateTimeOffset at) =>
                 OutboxMessage.Create(Guid.NewGuid(), "processamento-video-atualizado", 1, at, "{\"status\":\"iniciado\"}"));
+        factory.Setup(f => f.CriandoZip(It.IsAny<Processamento>(), It.IsAny<DateTimeOffset>()))
+            .Returns((Processamento _, DateTimeOffset at) =>
+                OutboxMessage.Create(Guid.NewGuid(), "processamento-video-atualizado", 1, at, "{\"status\":\"criandoZip\"}"));
 
         var storage = new Mock<IObjectStorage>();
         storage.Setup(s => s.ExistsAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
@@ -786,19 +798,26 @@ public sealed class ExecutarProcessamentoCommandHandlerTests
         var uow = new Mock<IUnitOfWork>();
         uow.Setup(u => u.SaveChangesAsync(It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
 
+        var downloader = new Mock<IOriginalDownloader>();
+        downloader.Setup(d => d.DownloadToFileAsync(
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+
         var handler = CreateHandler(
             repo.Object,
             outbox.Object,
             uow.Object,
             storage.Object,
-            Mock.Of<IOriginalDownloader>(),
+            downloader.Object,
             extractor,
             factory.Object);
 
         await handler.Handle(new ExecutarProcessamentoCommand(entity.VideoId), CancellationToken.None);
 
         Assert.NotEqual(StatusProcessamento.Sucesso, entity.Status);
-        Assert.Single(outboxMessages);
+        Assert.Equal(2, outboxMessages.Count);
         factory.Verify(f => f.Sucesso(It.IsAny<Processamento>(), It.IsAny<DateTimeOffset>()), Times.Never);
     }
 
