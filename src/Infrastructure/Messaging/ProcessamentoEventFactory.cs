@@ -13,6 +13,9 @@ public sealed class ProcessamentoEventFactory : IProcessamentoEventFactory
     public OutboxMessage Iniciado(Processamento processamento, DateTimeOffset occurredAt) =>
         CreateStatus(processamento, ProcessamentoStatus.Iniciado, zipObjectKey: null, motivo: null, occurredAt);
 
+    public OutboxMessage CriandoZip(Processamento processamento, DateTimeOffset occurredAt) =>
+        CreateStatus(processamento, ProcessamentoStatus.CriandoZip, zipObjectKey: null, motivo: null, occurredAt);
+
     public OutboxMessage Sucesso(Processamento processamento, DateTimeOffset occurredAt) =>
         CreateStatus(processamento, ProcessamentoStatus.Sucesso, processamento.ZipObjectKey, motivo: null, occurredAt);
 

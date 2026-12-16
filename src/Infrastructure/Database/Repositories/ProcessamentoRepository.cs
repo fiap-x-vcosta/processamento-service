@@ -48,14 +48,15 @@ public sealed class ProcessamentoRepository(AppDbContext db) : IProcessamentoRep
             .FromSqlRaw(
                 """
                 SELECT * FROM processamentos
-                WHERE "Status" IN ({0}, {1}, {2})
-                  AND ("DonoDoLease" IS NULL OR "ValidoAte" IS NULL OR "ValidoAte" < {3} OR "DonoDoLease" = {4})
+                WHERE "Status" IN ({0}, {1}, {2}, {3})
+                  AND ("DonoDoLease" IS NULL OR "ValidoAte" IS NULL OR "ValidoAte" < {4} OR "DonoDoLease" = {5})
                 ORDER BY "CriadoEm"
                 FOR UPDATE SKIP LOCKED
                 LIMIT 1
                 """,
                 (short)StatusProcessamento.Enfileirado,
-                (short)StatusProcessamento.Processando,
+                (short)StatusProcessamento.ExtraindoFrames,
+                (short)StatusProcessamento.CriandoZip,
                 (short)StatusProcessamento.CancelamentoSolicitado,
                 agora,
                 dono)

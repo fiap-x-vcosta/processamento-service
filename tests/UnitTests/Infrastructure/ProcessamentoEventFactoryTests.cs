@@ -31,10 +31,23 @@ public sealed class ProcessamentoEventFactoryTests
     }
 
     [Fact]
+    public void CriandoZip_SerializaStatus()
+    {
+        var entity = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 30, "https://signed.read", DateTimeOffset.UtcNow);
+        entity.ConfirmarFrameFonte(0, DateTimeOffset.UtcNow);
+        entity.MarcarCriandoZip(DateTimeOffset.UtcNow);
+        var message = new ProcessamentoEventFactory().CriandoZip(entity, DateTimeOffset.UtcNow);
+
+        Assert.Equal(EventTypes.ProcessamentoVideoAtualizado, message.Type);
+        Assert.Contains("criandoZip", message.Payload, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Sucesso_IncluiZipObjectKey()
     {
         var entity = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 30, "https://signed.read", DateTimeOffset.UtcNow);
         entity.ConfirmarFrameFonte(0, DateTimeOffset.UtcNow);
+        entity.MarcarCriandoZip(DateTimeOffset.UtcNow);
         entity.MarcarSucesso(DateTimeOffset.UtcNow);
         var message = new ProcessamentoEventFactory().Sucesso(entity, DateTimeOffset.UtcNow);
 

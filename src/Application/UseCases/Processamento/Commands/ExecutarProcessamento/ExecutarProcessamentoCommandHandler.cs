@@ -65,6 +65,19 @@ public sealed class ExecutarProcessamentoCommandHandler(
                 return;
             }
 
+            if (entity.Status is StatusProcessamento.ExtraindoFrames)
+            {
+                var agoraCriandoZip = DateTimeOffset.UtcNow;
+                entity.MarcarCriandoZip(agoraCriandoZip);
+                await outbox.AddAsync(eventFactory.CriandoZip(entity, agoraCriandoZip), cancellationToken);
+                await unitOfWork.SaveChangesAsync(cancellationToken);
+            }
+
+            if (await TryAbortIfCancelRequestedAsync(entity, cancellationToken))
+            {
+                return;
+            }
+
             await GerarZipEConcluirAsync(entity, workDir, cancellationToken);
         }
         catch (OperationCanceledException)
@@ -325,7 +338,9 @@ public sealed class ExecutarProcessamentoCommandHandler(
             return false;
         }
 
-        if (entity.Status is StatusProcessamento.Enfileirado or StatusProcessamento.Processando)
+        if (entity.Status is StatusProcessamento.Enfileirado
+            or StatusProcessamento.ExtraindoFrames
+            or StatusProcessamento.CriandoZip)
         {
             entity.SolicitarCancelamento(DateTimeOffset.UtcNow);
         }

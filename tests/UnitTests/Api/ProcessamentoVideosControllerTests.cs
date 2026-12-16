@@ -20,7 +20,7 @@ public sealed class ProcessamentoVideosControllerTests
             .ReturnsAsync(new ObterProgressoResult
             {
                 VideoId = videoId,
-                Status = StatusProcessamento.Processando,
+                Status = StatusProcessamento.ExtraindoFrames,
                 UltimoFrameProcessado = 30,
                 TotalFrames = 300,
                 ProgressoPercentual = 10

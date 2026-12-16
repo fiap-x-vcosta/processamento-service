@@ -120,6 +120,7 @@ public sealed class ProcessamentoBranchTests
     {
         var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 30, "https://signed.read", Agora);
         proc.ConfirmarFrameFonte(0, Agora);
+        proc.MarcarCriandoZip(Agora);
         proc.MarcarSucesso(Agora);
 
         Assert.Throws<BusinessRuleException>(() => proc.ConfirmarFrameFonte(30, Agora));
@@ -150,7 +151,7 @@ public sealed class ProcessamentoBranchTests
     }
 
     [Fact]
-    public void ReclaimAposProcessando_MantemCheckpointNaFonte()
+    public void ReclaimAposExtraindoFrames_MantemCheckpointNaFonte()
     {
         var proc = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 1000, "https://signed.read", Agora);
         proc.TentarClaimLease("worker-a", Agora, Agora.AddSeconds(10));
@@ -159,7 +160,7 @@ public sealed class ProcessamentoBranchTests
 
         var depois = Agora.AddMinutes(1);
         Assert.True(proc.TentarClaimLease("worker-b", depois, depois.AddMinutes(1)));
-        Assert.Equal(StatusProcessamento.Processando, proc.Status);
+        Assert.Equal(StatusProcessamento.ExtraindoFrames, proc.Status);
         Assert.Equal(30, proc.UltimoFrameProcessado);
         Assert.Equal(60, proc.ProximoFrameFonte);
     }
@@ -172,6 +173,7 @@ public sealed class ProcessamentoBranchTests
 
         Assert.True(proc.ExtracaoCompleta);
         Assert.Equal(100, proc.ProgressoPercentual);
+        proc.MarcarCriandoZip(Agora);
         proc.MarcarSucesso(Agora);
         Assert.Equal(StatusProcessamento.Sucesso, proc.Status);
     }

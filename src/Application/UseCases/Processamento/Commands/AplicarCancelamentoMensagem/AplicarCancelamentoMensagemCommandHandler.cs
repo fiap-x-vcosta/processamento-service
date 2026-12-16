@@ -25,7 +25,9 @@ public sealed class AplicarCancelamentoMensagemCommandHandler(
         var entity = await processamentos.GetByVideoIdAsync(request.VideoId, cancellationToken);
         if (entity is not null
             && entity.UserId == request.UserId
-            && entity.Status is StatusProcessamento.Enfileirado or StatusProcessamento.Processando)
+            && entity.Status is StatusProcessamento.Enfileirado
+                or StatusProcessamento.ExtraindoFrames
+                or StatusProcessamento.CriandoZip)
         {
             entity.SolicitarCancelamento(DateTimeOffset.UtcNow);
             aplicado = true;
