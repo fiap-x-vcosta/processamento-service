@@ -39,11 +39,11 @@ Chaves de object storage **não** são colunas: derivadas de `VideoId` + índice
 |------:|------|
 | 0 | `Enfileirado` |
 | 1 | `ExtraindoFrames` |
-| 2 | `CancelamentoSolicitado` |
-| 3 | `Sucesso` |
-| 4 | `Falha` |
-| 5 | `Cancelado` |
-| 6 | `CriandoZip` |
+| 2 | `CriandoZip` |
+| 3 | `CancelamentoSolicitado` |
+| 4 | `Sucesso` |
+| 5 | `Falha` |
+| 6 | `Cancelado` |
 
 Wire Pub/Sub: `iniciado` / `criandoZip` / `sucesso` / `falha` / `cancelado` ([catálogo](https://github.com/fiap-x-vcosta/docs/blob/main/eventos/02_processamento-video-atualizado.md)).
 
