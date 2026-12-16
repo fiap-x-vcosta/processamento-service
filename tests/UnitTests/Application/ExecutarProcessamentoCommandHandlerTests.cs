@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http;
 using Application;
 using Application.Abstractions.Media;
 using Application.Abstractions.Messaging;
