@@ -79,7 +79,9 @@ public sealed class ExecutarProcessamentoCommandHandler(
                                logger,
                                ObservabilityEventNames.FaseExtraindoFrames,
                                entity.VideoId,
-                               duracaoExtracao))
+                               duracaoExtracao,
+                               entity.RazaoPorDuracaoVideo(duracaoExtracao),
+                               entity.SegundosPorMb(duracaoExtracao)))
                     {
                         logger.LogInformation(
                             "Fase extraindo frames concluída em {DuracaoSegundos}s",
@@ -306,7 +308,9 @@ public sealed class ExecutarProcessamentoCommandHandler(
                    logger,
                    ObservabilityEventNames.FaseCriandoZip,
                    entity.VideoId,
-                   duracaoZip))
+                   duracaoZip,
+                   entity.RazaoPorDuracaoVideo(duracaoZip),
+                   entity.SegundosPorMb(duracaoZip)))
         {
             logger.LogInformation("Fase criando zip concluída em {DuracaoSegundos}s", duracaoZip);
         }
