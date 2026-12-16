@@ -27,9 +27,9 @@ Controle do ciclo de extração por `videoId` (exclusão via lease). **Sem triag
 
 Índices: `Status`; `(DonoDoLease, ValidoAte)` para reclaim.
 
-`Status = Processando` = ciclo já iniciou (1º frame no frio + outbox `iniciado` na mesma transação). `Enfileirado` = ainda sem `iniciado`.
+`Status = ExtraindoFrames` = ciclo já iniciou (1º frame no frio + outbox `iniciado` na mesma transação). `CriandoZip` = extração concluída; outbox `criandoZip` antes de gerar o zip. `Enfileirado` = ainda sem `iniciado`.
 
-Progresso (API): a partir de `UltimoFrameProcessado` e `TotalFrames` (ex. proporção na linha do tempo da fonte). Amostragem RF22 só define **quais** índices extrair; não há “estimativa” local.
+Progresso (API): a partir de `UltimoFrameProcessado` e `TotalFrames` enquanto `ExtraindoFrames` (ex. proporção na linha do tempo da fonte). Em `CriandoZip` a listagem não exige N/total (UI indeterminada). Amostragem RF22 só define **quais** índices extrair; não há “estimativa” local.
 
 Chaves de object storage **não** são colunas: derivadas de `VideoId` + índice na fonte.
 
@@ -38,11 +38,14 @@ Chaves de object storage **não** são colunas: derivadas de `VideoId` + índice
 | Valor | Nome |
 |------:|------|
 | 0 | `Enfileirado` |
-| 1 | `Processando` |
-| 2 | `CancelamentoSolicitado` |
-| 3 | `Sucesso` |
-| 4 | `Falha` |
-| 5 | `Cancelado` |
+| 1 | `ExtraindoFrames` |
+| 2 | `CriandoZip` |
+| 3 | `CancelamentoSolicitado` |
+| 4 | `Sucesso` |
+| 5 | `Falha` |
+| 6 | `Cancelado` |
+
+Wire Pub/Sub: `iniciado` / `criandoZip` / `sucesso` / `falha` / `cancelado` ([catálogo](https://github.com/fiap-x-vcosta/docs/blob/main/eventos/02_processamento-video-atualizado.md)).
 
 ### Chaves de object storage (frio `fiap-x-processamento-frames`)
 
