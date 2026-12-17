@@ -929,6 +929,187 @@ public sealed class ExecutarProcessamentoCommandHandlerTests
     }
 
     [Fact]
+    public async Task Handle_CriandoZipCondicionalFalhaSemCancel_Aborta()
+    {
+        var agora = DateTimeOffset.UtcNow;
+        var entity = Processamento.Criar(
+            Guid.NewGuid(), Guid.NewGuid(), 30, "https://signed.read", agora, 60, 1_048_576);
+        entity.TentarClaimLease("worker-a", agora, agora.AddMinutes(5));
+        entity.ConfirmarFrameFonte(0, agora);
+
+        var repo = new Mock<IProcessamentoRepository>();
+        SetupLeaseRenewal(repo, true);
+        repo.Setup(r => r.GetByVideoIdAsync(entity.VideoId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(entity);
+        SetupStatusFromEntity(repo, entity);
+        repo.Setup(r => r.TryMarcarCriandoZipSeExtraindoFramesAsync(
+                entity.VideoId,
+                It.IsAny<DateTimeOffset>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+
+        var outbox = new Mock<IOutboxRepository>();
+        outbox.Setup(o => o.AddAsync(It.IsAny<OutboxMessage>(), It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+
+        var factory = new Mock<IProcessamentoEventFactory>();
+
+        var downloader = new Mock<IOriginalDownloader>();
+        downloader.Setup(d => d.DownloadToFileAsync(
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+
+        var handler = CreateHandler(
+            repo.Object,
+            outbox.Object,
+            Mock.Of<IUnitOfWork>(),
+            Mock.Of<IObjectStorage>(),
+            downloader.Object,
+            Mock.Of<IFrameExtractor>(),
+            factory.Object);
+
+        await handler.Handle(new ExecutarProcessamentoCommand(entity.VideoId), CancellationToken.None);
+
+        factory.Verify(f => f.CriandoZip(It.IsAny<Processamento>(), It.IsAny<DateTimeOffset>()), Times.Never);
+        factory.Verify(f => f.Sucesso(It.IsAny<Processamento>(), It.IsAny<DateTimeOffset>()), Times.Never);
+        Assert.Equal(StatusProcessamento.ExtraindoFrames, entity.Status);
+    }
+
+    [Fact]
+    public async Task Handle_CriandoZipCondicionalFalhaComCancel_PublicaCancelado()
+    {
+        var agora = DateTimeOffset.UtcNow;
+        var entity = Processamento.Criar(
+            Guid.NewGuid(), Guid.NewGuid(), 30, "https://signed.read", agora, 60, 1_048_576);
+        entity.TentarClaimLease("worker-a", agora, agora.AddMinutes(5));
+        entity.ConfirmarFrameFonte(0, agora);
+
+        var statusCalls = 0;
+        OutboxMessage? cancelado = null;
+        var repo = new Mock<IProcessamentoRepository>();
+        SetupLeaseRenewal(repo, true);
+        repo.Setup(r => r.GetByVideoIdAsync(entity.VideoId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(entity);
+        repo.Setup(r => r.GetStatusAsync(entity.VideoId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => ++statusCalls == 1
+                ? entity.Status
+                : StatusProcessamento.CancelamentoSolicitado);
+        SetupConditionalStatusUpdates(repo, entity);
+        repo.Setup(r => r.TryMarcarCriandoZipSeExtraindoFramesAsync(
+                entity.VideoId,
+                It.IsAny<DateTimeOffset>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+
+        var outbox = new Mock<IOutboxRepository>();
+        outbox.Setup(o => o.AddAsync(It.IsAny<OutboxMessage>(), It.IsAny<CancellationToken>()))
+            .Callback<OutboxMessage, CancellationToken>((m, _) => cancelado = m)
+            .Returns(Task.CompletedTask);
+
+        var factory = new Mock<IProcessamentoEventFactory>();
+        factory.Setup(f => f.Cancelado(It.IsAny<Processamento>(), It.IsAny<DateTimeOffset>()))
+            .Returns((Processamento _, DateTimeOffset at) =>
+                OutboxMessage.Create(Guid.NewGuid(), "processamento-video-atualizado", 1, at, "{\"status\":\"cancelado\"}"));
+
+        var storage = new Mock<IObjectStorage>();
+        storage.Setup(s => s.DeleteAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+
+        var downloader = new Mock<IOriginalDownloader>();
+        downloader.Setup(d => d.DownloadToFileAsync(
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+
+        var handler = CreateHandler(
+            repo.Object,
+            outbox.Object,
+            Mock.Of<IUnitOfWork>(),
+            storage.Object,
+            downloader.Object,
+            Mock.Of<IFrameExtractor>(),
+            factory.Object);
+
+        await handler.Handle(new ExecutarProcessamentoCommand(entity.VideoId), CancellationToken.None);
+
+        Assert.Equal(StatusProcessamento.Cancelado, entity.Status);
+        Assert.NotNull(cancelado);
+        factory.Verify(f => f.CriandoZip(It.IsAny<Processamento>(), It.IsAny<DateTimeOffset>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_CancelamentoCorridaComSucesso_NaoPublicaCancelado()
+    {
+        var agora = DateTimeOffset.UtcNow;
+        var entity = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 100, "https://signed.read", agora);
+        entity.SolicitarCancelamento(agora);
+
+        var repo = new Mock<IProcessamentoRepository>();
+        SetupLeaseRenewal(repo, true);
+        repo.Setup(r => r.GetByVideoIdAsync(entity.VideoId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(entity);
+        SetupStatusFromEntity(repo, entity);
+        repo.Setup(r => r.TryMarcarCanceladoSeNaoTerminalAsync(
+                entity.VideoId,
+                It.IsAny<DateTimeOffset>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+
+        var outbox = new Mock<IOutboxRepository>(MockBehavior.Strict);
+
+        var handler = CreateHandler(
+            repo.Object,
+            outbox.Object,
+            Mock.Of<IUnitOfWork>(),
+            Mock.Of<IObjectStorage>(),
+            Mock.Of<IOriginalDownloader>(),
+            Mock.Of<IFrameExtractor>(),
+            Mock.Of<IProcessamentoEventFactory>());
+
+        await handler.Handle(new ExecutarProcessamentoCommand(entity.VideoId), CancellationToken.None);
+
+        Assert.Equal(StatusProcessamento.CancelamentoSolicitado, entity.Status);
+    }
+
+    [Fact]
+    public async Task Handle_FalhaCorridaTerminal_NaoPublicaFalha()
+    {
+        var agora = DateTimeOffset.UtcNow;
+        var entity = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 100, "https://signed.read", agora);
+        entity.LimparSignedReadUrl(agora);
+
+        var repo = new Mock<IProcessamentoRepository>();
+        SetupLeaseRenewal(repo, true);
+        repo.Setup(r => r.GetByVideoIdAsync(entity.VideoId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(entity);
+        SetupStatusFromEntity(repo, entity);
+        repo.Setup(r => r.TryMarcarFalhaSeNaoTerminalAsync(
+                entity.VideoId,
+                It.IsAny<string>(),
+                It.IsAny<DateTimeOffset>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+
+        var outbox = new Mock<IOutboxRepository>(MockBehavior.Strict);
+
+        var handler = CreateHandler(
+            repo.Object,
+            outbox.Object,
+            Mock.Of<IUnitOfWork>(),
+            Mock.Of<IObjectStorage>(),
+            Mock.Of<IOriginalDownloader>(),
+            Mock.Of<IFrameExtractor>(),
+            Mock.Of<IProcessamentoEventFactory>());
+
+        await handler.Handle(new ExecutarProcessamentoCommand(entity.VideoId), CancellationToken.None);
+
+        Assert.NotEqual(StatusProcessamento.Falha, entity.Status);
+    }
+
+    [Fact]
     public async Task Handle_SemEntidade_NaoFazNada()
     {
         var repo = new Mock<IProcessamentoRepository>();

@@ -154,4 +154,98 @@ public sealed class SolicitarCancelamentoCommandHandlerTests
 
         Assert.Equal(StatusProcessamento.CancelamentoSolicitado, entity.Status);
     }
+
+    [Fact]
+    public async Task Handle_CorridaJaCancelamentoSolicitado_Idempotente()
+    {
+        var agora = DateTimeOffset.UtcNow;
+        var userId = Guid.NewGuid();
+        var entity = Processamento.Criar(Guid.NewGuid(), userId, 100, "https://signed.read", agora);
+
+        var repo = new Mock<IProcessamentoRepository>();
+        repo.Setup(r => r.GetByVideoIdAsync(entity.VideoId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(entity);
+        repo.Setup(r => r.TrySolicitarCancelamentoSeAtivoAsync(
+                entity.VideoId,
+                It.IsAny<DateTimeOffset>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+        repo.Setup(r => r.GetStatusAsync(entity.VideoId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(StatusProcessamento.CancelamentoSolicitado);
+
+        var handler = new SolicitarCancelamentoCommandHandler(
+            repo.Object,
+            Mock.Of<IOutboxRepository>(MockBehavior.Strict),
+            Mock.Of<IProcessamentoEventFactory>(),
+            Mock.Of<IUnitOfWork>(MockBehavior.Strict),
+            NullLogger<SolicitarCancelamentoCommandHandler>.Instance);
+
+        await handler.Handle(
+            new SolicitarCancelamentoCommand { VideoId = entity.VideoId, UserId = userId },
+            CancellationToken.None);
+
+        Assert.Equal(StatusProcessamento.Enfileirado, entity.Status);
+    }
+
+    [Fact]
+    public async Task Handle_CorridaJaEmSucesso_LancaConflict()
+    {
+        var agora = DateTimeOffset.UtcNow;
+        var userId = Guid.NewGuid();
+        var entity = Processamento.Criar(Guid.NewGuid(), userId, 100, "https://signed.read", agora);
+
+        var repo = new Mock<IProcessamentoRepository>();
+        repo.Setup(r => r.GetByVideoIdAsync(entity.VideoId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(entity);
+        repo.Setup(r => r.TrySolicitarCancelamentoSeAtivoAsync(
+                entity.VideoId,
+                It.IsAny<DateTimeOffset>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+        repo.Setup(r => r.GetStatusAsync(entity.VideoId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(StatusProcessamento.Sucesso);
+
+        var handler = new SolicitarCancelamentoCommandHandler(
+            repo.Object,
+            Mock.Of<IOutboxRepository>(),
+            Mock.Of<IProcessamentoEventFactory>(),
+            Mock.Of<IUnitOfWork>(),
+            NullLogger<SolicitarCancelamentoCommandHandler>.Instance);
+
+        await Assert.ThrowsAsync<BusinessRuleException>(() =>
+            handler.Handle(
+                new SolicitarCancelamentoCommand { VideoId = entity.VideoId, UserId = userId },
+                CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Handle_CorridaStatusInesperado_Lanca()
+    {
+        var agora = DateTimeOffset.UtcNow;
+        var userId = Guid.NewGuid();
+        var entity = Processamento.Criar(Guid.NewGuid(), userId, 100, "https://signed.read", agora);
+
+        var repo = new Mock<IProcessamentoRepository>();
+        repo.Setup(r => r.GetByVideoIdAsync(entity.VideoId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(entity);
+        repo.Setup(r => r.TrySolicitarCancelamentoSeAtivoAsync(
+                entity.VideoId,
+                It.IsAny<DateTimeOffset>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+        repo.Setup(r => r.GetStatusAsync(entity.VideoId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(StatusProcessamento.ExtraindoFrames);
+
+        var handler = new SolicitarCancelamentoCommandHandler(
+            repo.Object,
+            Mock.Of<IOutboxRepository>(),
+            Mock.Of<IProcessamentoEventFactory>(),
+            Mock.Of<IUnitOfWork>(),
+            NullLogger<SolicitarCancelamentoCommandHandler>.Instance);
+
+        await Assert.ThrowsAsync<BusinessRuleException>(() =>
+            handler.Handle(
+                new SolicitarCancelamentoCommand { VideoId = entity.VideoId, UserId = userId },
+                CancellationToken.None));
+    }
 }

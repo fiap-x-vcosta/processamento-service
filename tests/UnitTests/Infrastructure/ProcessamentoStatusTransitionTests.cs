@@ -163,6 +163,59 @@ public sealed class ProcessamentoStatusTransitionTests : IAsyncLifetime
         Assert.Equal(StatusProcessamento.Cancelado, await repo.GetStatusAsync(entity.VideoId));
     }
 
+    [Fact]
+    public async Task TrySolicitarCancelamento_Enfileirado_Marca()
+    {
+        await using var db = await CreateMigratedDbAsync();
+        var repo = new ProcessamentoRepository(db);
+        var agora = DateTimeOffset.UtcNow;
+        var entity = Processamento.Criar(Guid.NewGuid(), Guid.NewGuid(), 30, "https://signed.read", agora);
+        await repo.AddAsync(entity);
+        await db.SaveChangesAsync();
+
+        var ok = await repo.TrySolicitarCancelamentoSeAtivoAsync(entity.VideoId, agora.AddSeconds(1));
+
+        Assert.True(ok);
+        Assert.Equal(
+            StatusProcessamento.CancelamentoSolicitado,
+            await repo.GetStatusAsync(entity.VideoId));
+    }
+
+    [Fact]
+    public async Task TryMarcarCriandoZip_ExtraindoFrames_Marca()
+    {
+        await using var db = await CreateMigratedDbAsync();
+        var repo = new ProcessamentoRepository(db);
+        var agora = DateTimeOffset.UtcNow;
+        var entity = CriarCompleto(agora);
+        await repo.AddAsync(entity);
+        await db.SaveChangesAsync();
+
+        var ok = await repo.TryMarcarCriandoZipSeExtraindoFramesAsync(entity.VideoId, agora.AddSeconds(1));
+
+        Assert.True(ok);
+        Assert.Equal(StatusProcessamento.CriandoZip, await repo.GetStatusAsync(entity.VideoId));
+    }
+
+    [Fact]
+    public async Task TryMarcarFalha_Ativo_Marca()
+    {
+        await using var db = await CreateMigratedDbAsync();
+        var repo = new ProcessamentoRepository(db);
+        var agora = DateTimeOffset.UtcNow;
+        var entity = CriarCompleto(agora);
+        await repo.AddAsync(entity);
+        await db.SaveChangesAsync();
+
+        var ok = await repo.TryMarcarFalhaSeNaoTerminalAsync(
+            entity.VideoId,
+            "erro de teste",
+            agora.AddSeconds(1));
+
+        Assert.True(ok);
+        Assert.Equal(StatusProcessamento.Falha, await repo.GetStatusAsync(entity.VideoId));
+    }
+
     private static Processamento CriarCompleto(DateTimeOffset agora)
     {
         var entity = Processamento.Criar(
