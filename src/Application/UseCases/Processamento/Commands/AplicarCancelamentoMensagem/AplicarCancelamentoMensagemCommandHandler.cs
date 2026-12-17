@@ -1,7 +1,6 @@
 using Application.Abstractions.Persistence;
 using Application.Logging;
 using Domain.Entities;
-using Domain.Enums;
 using MediatR;
 using Microsoft.Extensions.Logging;
 
@@ -23,14 +22,12 @@ public sealed class AplicarCancelamentoMensagemCommandHandler(
 
         var aplicado = false;
         var entity = await processamentos.GetByVideoIdAsync(request.VideoId, cancellationToken);
-        if (entity is not null
-            && entity.UserId == request.UserId
-            && entity.Status is StatusProcessamento.Enfileirado
-                or StatusProcessamento.ExtraindoFrames
-                or StatusProcessamento.CriandoZip)
+        if (entity is not null && entity.UserId == request.UserId)
         {
-            entity.SolicitarCancelamento(DateTimeOffset.UtcNow);
-            aplicado = true;
+            aplicado = await processamentos.TrySolicitarCancelamentoSeAtivoAsync(
+                entity.VideoId,
+                DateTimeOffset.UtcNow,
+                cancellationToken);
         }
 
         await inbox.AddAsync(InboxMessage.Create(request.EventId, DateTimeOffset.UtcNow), cancellationToken);

@@ -26,12 +26,38 @@ public sealed class SolicitarCancelamentoCommandHandler(
             throw new DomainNotFoundException("Processamento não encontrado.");
         }
 
-        if (entity.Status is StatusProcessamento.CancelamentoSolicitado)
+        if (entity.Status is StatusProcessamento.CancelamentoSolicitado
+            or StatusProcessamento.Cancelado)
         {
             return;
         }
 
+        if (entity.Status is StatusProcessamento.Sucesso or StatusProcessamento.Falha)
+        {
+            throw new BusinessRuleException("Processamento já finalizado.");
+        }
+
         var agora = DateTimeOffset.UtcNow;
+        if (!await processamentos.TrySolicitarCancelamentoSeAtivoAsync(
+                entity.VideoId,
+                agora,
+                cancellationToken))
+        {
+            var statusDb = await processamentos.GetStatusAsync(entity.VideoId, cancellationToken);
+            if (statusDb is StatusProcessamento.CancelamentoSolicitado
+                or StatusProcessamento.Cancelado)
+            {
+                return;
+            }
+
+            if (statusDb is StatusProcessamento.Sucesso or StatusProcessamento.Falha)
+            {
+                throw new BusinessRuleException("Processamento já finalizado.");
+            }
+
+            throw new BusinessRuleException("Não foi possível solicitar cancelamento.");
+        }
+
         entity.SolicitarCancelamento(agora);
         await outbox.AddAsync(eventFactory.CancelamentoSolicitado(entity, agora), cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
