@@ -16,7 +16,6 @@ spec:
         query: >
           SELECT COUNT(*) FROM processamentos
           WHERE "Status" IN (0, 1, 2, 3)
-            AND ("DonoDoLease" IS NULL OR "ValidoAte" IS NULL OR "ValidoAte" < NOW())
         targetQueryValue: "1"
         activationTargetQueryValue: "1"
       authenticationRef:
