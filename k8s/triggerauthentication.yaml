@@ -1,0 +1,10 @@
+apiVersion: keda.sh/v1alpha1
+kind: TriggerAuthentication
+metadata:
+  name: processamento-worker-postgres
+  namespace: fiap-x
+spec:
+  secretTargetRef:
+    - parameter: connection
+      name: processamento-service
+      key: Keda__PostgresConnectionString

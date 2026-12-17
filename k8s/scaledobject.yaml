@@ -1,0 +1,23 @@
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: processamento-worker
+  namespace: fiap-x
+spec:
+  scaleTargetRef:
+    name: processamento-worker
+  pollingInterval: 15
+  cooldownPeriod: 60
+  minReplicaCount: 0
+  maxReplicaCount: 10
+  triggers:
+    - type: postgresql
+      metadata:
+        query: >
+          SELECT COUNT(*) FROM processamentos
+          WHERE "Status" IN (0, 1, 2, 3)
+            AND ("DonoDoLease" IS NULL OR "ValidoAte" IS NULL OR "ValidoAte" < NOW())
+        targetQueryValue: "1"
+        activationTargetQueryValue: "1"
+      authenticationRef:
+        name: processamento-worker-postgres

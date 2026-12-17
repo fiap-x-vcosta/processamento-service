@@ -1,6 +1,6 @@
 # processamento-service
 
-Bounded context de processamento de mídia do sistema FIAP X: `processamento-api` + `processamento-worker`. Org [`fiap-x-vcosta`](https://github.com/fiap-x-vcosta).
+Bounded context de processamento de mídia do sistema FIAP X: `processamento-api` + `processamento-worker-inbox` + `processamento-worker`. Org [`fiap-x-vcosta`](https://github.com/fiap-x-vcosta).
 
 Canon de produto: [`docs`](https://github.com/fiap-x-vcosta/docs).
 
@@ -29,7 +29,7 @@ Canon de produto: [`docs`](https://github.com/fiap-x-vcosta/docs).
 | `src/Api` | Controllers `SystemApi/` (progresso, zip, cancelamento) + health |
 | `docs/modelo-de-dados.md` | ER do serviço |
 | `docs/requestly/` | Collection SystemApi local (sem environments) |
-| `docker-compose.yml` | Postgres + fake-gcs + Pub/Sub + api/worker |
+| `docker-compose.yml` | Postgres + fake-gcs + Pub/Sub + api / worker-inbox / worker |
 | `tests/UnitTests` | Gate Coverlet ≥ 80% line/branch |
 | `tests/IntegrationTests` | HTTP + Testcontainers |
 
@@ -80,7 +80,7 @@ curl -fsS http://localhost:8083/processamento/health
 - Cloud SQL Postgres 16 privada (`db-f1-micro`, ZONAL, backups off); database/usuário `processamento`
 - Bucket Standard (ADR 001): `fiap-x-processamento-frames` (frio) + access logs; IAM `objectUser` + `serviceAccountTokenCreator` na SA `processamento-service`
 - Pub/Sub: publisher em `processamento-video-atualizado` e `cancelamento-solicitado`; subscription de handoff `processamento-upload-video-atualizado` (filtro `etapa = "persistencia" AND resultado = "sucesso"`, consumida pelo **inbox**) e `processamento-cancelamento-solicitado` (worker) + DLQs (tópicos sobem com [`infra-events`](https://github.com/fiap-x-vcosta/infra-events))
-- Secret Manager `processamento-service-app-config` (JSON): `ConnectionStrings__DefaultConnection` (`Host=127.0.0.1` via Cloud SQL Auth Proxy) + connection string do scaler KEDA (IP privado)
+- Secret Manager `processamento-service-app-config` (JSON): `ConnectionStrings__DefaultConnection` (`Host=127.0.0.1` via Cloud SQL Auth Proxy) + `Keda__PostgresConnectionString` (URI com IP privado do Cloud SQL, `sslmode=require`)
 - Apply/destroy: workflows manuais `tf-apply` / `tf-destroy` (custo; destruir após validar)
 - Deploy GKE + smoke canônico: orquestração e2e
 
