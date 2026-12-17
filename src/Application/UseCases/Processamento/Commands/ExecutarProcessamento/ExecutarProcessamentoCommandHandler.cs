@@ -94,6 +94,19 @@ public sealed class ExecutarProcessamentoCommandHandler(
                     }
                 }
 
+                if (!await processamentos.TryMarcarCriandoZipSeExtraindoFramesAsync(
+                        entity.VideoId,
+                        agoraCriandoZip,
+                        cancellationToken))
+                {
+                    if (await TryAbortIfCancelRequestedAsync(entity, cancellationToken))
+                    {
+                        return;
+                    }
+
+                    return;
+                }
+
                 entity.MarcarCriandoZip(agoraCriandoZip);
                 await outbox.AddAsync(eventFactory.CriandoZip(entity, agoraCriandoZip), cancellationToken);
                 await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -407,6 +420,14 @@ public sealed class ExecutarProcessamentoCommandHandler(
         DateTimeOffset agora,
         CancellationToken cancellationToken)
     {
+        if (!await processamentos.TryMarcarCanceladoSeNaoTerminalAsync(
+                entity.VideoId,
+                agora,
+                cancellationToken))
+        {
+            return;
+        }
+
         entity.MarcarCancelado(agora);
         entity.LimparSignedReadUrl(agora);
         await outbox.AddAsync(eventFactory.Cancelado(entity, agora), cancellationToken);
@@ -425,6 +446,15 @@ public sealed class ExecutarProcessamentoCommandHandler(
         DateTimeOffset agora,
         CancellationToken cancellationToken)
     {
+        if (!await processamentos.TryMarcarFalhaSeNaoTerminalAsync(
+                entity.VideoId,
+                motivo,
+                agora,
+                cancellationToken))
+        {
+            return;
+        }
+
         entity.MarcarFalha(motivo, agora);
         entity.LimparSignedReadUrl(agora);
         await outbox.AddAsync(eventFactory.Falha(entity, motivo, agora), cancellationToken);

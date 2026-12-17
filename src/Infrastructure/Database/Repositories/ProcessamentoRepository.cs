@@ -7,6 +7,21 @@ namespace Infrastructure.Database.Repositories;
 
 public sealed class ProcessamentoRepository(AppDbContext db) : IProcessamentoRepository
 {
+    private static readonly StatusProcessamento[] StatusAtivosParaCancelar =
+    [
+        StatusProcessamento.Enfileirado,
+        StatusProcessamento.ExtraindoFrames,
+        StatusProcessamento.CriandoZip
+    ];
+
+    private static readonly StatusProcessamento[] StatusNaoTerminais =
+    [
+        StatusProcessamento.Enfileirado,
+        StatusProcessamento.ExtraindoFrames,
+        StatusProcessamento.CriandoZip,
+        StatusProcessamento.CancelamentoSolicitado
+    ];
+
     public Task AddAsync(Processamento processamento, CancellationToken cancellationToken = default)
     {
         db.Processamentos.Add(processamento);
@@ -98,6 +113,49 @@ public sealed class ProcessamentoRepository(AppDbContext db) : IProcessamentoRep
         return atualizados > 0;
     }
 
+    public async Task<bool> TrySolicitarCancelamentoSeAtivoAsync(
+        Guid videoId,
+        DateTimeOffset agora,
+        CancellationToken cancellationToken = default)
+    {
+        var atualizados = await db.Processamentos
+            .Where(p => p.VideoId == videoId && StatusAtivosParaCancelar.Contains(p.Status))
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(p => p.Status, StatusProcessamento.CancelamentoSolicitado)
+                    .SetProperty(p => p.AtualizadoEm, agora),
+                cancellationToken);
+
+        if (atualizados > 0)
+        {
+            DetachLocal(videoId);
+        }
+
+        return atualizados > 0;
+    }
+
+    public async Task<bool> TryMarcarCriandoZipSeExtraindoFramesAsync(
+        Guid videoId,
+        DateTimeOffset agora,
+        CancellationToken cancellationToken = default)
+    {
+        var atualizados = await db.Processamentos
+            .Where(p => p.VideoId == videoId && p.Status == StatusProcessamento.ExtraindoFrames)
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(p => p.Status, StatusProcessamento.CriandoZip)
+                    .SetProperty(p => p.MotivoFalha, (string?)null)
+                    .SetProperty(p => p.AtualizadoEm, agora),
+                cancellationToken);
+
+        if (atualizados > 0)
+        {
+            DetachLocal(videoId);
+        }
+
+        return atualizados > 0;
+    }
+
     public async Task<bool> TryMarcarSucessoSeCriandoZipAsync(
         Guid videoId,
         DateTimeOffset agora,
@@ -117,13 +175,71 @@ public sealed class ProcessamentoRepository(AppDbContext db) : IProcessamentoRep
 
         if (atualizados > 0)
         {
-            var tracked = db.Processamentos.Local.FirstOrDefault(p => p.VideoId == videoId);
-            if (tracked is not null)
-            {
-                db.Entry(tracked).State = EntityState.Detached;
-            }
+            DetachLocal(videoId);
         }
 
         return atualizados > 0;
+    }
+
+    public async Task<bool> TryMarcarCanceladoSeNaoTerminalAsync(
+        Guid videoId,
+        DateTimeOffset agora,
+        CancellationToken cancellationToken = default)
+    {
+        var atualizados = await db.Processamentos
+            .Where(p => p.VideoId == videoId && StatusNaoTerminais.Contains(p.Status))
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(p => p.Status, StatusProcessamento.Cancelado)
+                    .SetProperty(p => p.MotivoFalha, (string?)null)
+                    .SetProperty(p => p.SignedReadUrl, (string?)null)
+                    .SetProperty(p => p.DonoDoLease, (string?)null)
+                    .SetProperty(p => p.ValidoAte, (DateTimeOffset?)null)
+                    .SetProperty(p => p.AtualizadoEm, agora),
+                cancellationToken);
+
+        if (atualizados > 0)
+        {
+            DetachLocal(videoId);
+        }
+
+        return atualizados > 0;
+    }
+
+    public async Task<bool> TryMarcarFalhaSeNaoTerminalAsync(
+        Guid videoId,
+        string motivo,
+        DateTimeOffset agora,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(motivo);
+
+        var atualizados = await db.Processamentos
+            .Where(p => p.VideoId == videoId && StatusNaoTerminais.Contains(p.Status))
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(p => p.Status, StatusProcessamento.Falha)
+                    .SetProperty(p => p.MotivoFalha, motivo)
+                    .SetProperty(p => p.SignedReadUrl, (string?)null)
+                    .SetProperty(p => p.DonoDoLease, (string?)null)
+                    .SetProperty(p => p.ValidoAte, (DateTimeOffset?)null)
+                    .SetProperty(p => p.AtualizadoEm, agora),
+                cancellationToken);
+
+        if (atualizados > 0)
+        {
+            DetachLocal(videoId);
+        }
+
+        return atualizados > 0;
+    }
+
+    private void DetachLocal(Guid videoId)
+    {
+        var tracked = db.Processamentos.Local.FirstOrDefault(p => p.VideoId == videoId);
+        if (tracked is not null)
+        {
+            db.Entry(tracked).State = EntityState.Detached;
+        }
     }
 }

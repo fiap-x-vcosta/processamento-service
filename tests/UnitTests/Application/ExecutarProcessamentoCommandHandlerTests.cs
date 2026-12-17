@@ -250,11 +250,7 @@ public sealed class ExecutarProcessamentoCommandHandlerTests
             .ReturnsAsync(() => ++chamadas >= cancelarNaChamada
                 ? StatusProcessamento.CancelamentoSolicitado
                 : entity.Status);
-        repo.Setup(r => r.TryMarcarSucessoSeCriandoZipAsync(
-                entity.VideoId,
-                It.IsAny<DateTimeOffset>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(() => entity.Status is StatusProcessamento.CriandoZip);
+        SetupConditionalStatusUpdates(repo, entity);
 
         var outbox = new Mock<IOutboxRepository>();
         outbox.Setup(o => o.AddAsync(It.IsAny<OutboxMessage>(), It.IsAny<CancellationToken>()))
@@ -332,6 +328,7 @@ public sealed class ExecutarProcessamentoCommandHandlerTests
             .ReturnsAsync(() => entity.Status is StatusProcessamento.CriandoZip
                 ? StatusProcessamento.CancelamentoSolicitado
                 : entity.Status);
+        SetupConditionalStatusUpdates(repo, entity);
         repo.Setup(r => r.TryMarcarSucessoSeCriandoZipAsync(
                 entity.VideoId,
                 It.IsAny<DateTimeOffset>(),
@@ -462,6 +459,7 @@ public sealed class ExecutarProcessamentoCommandHandlerTests
             .ReturnsAsync(entity);
         repo.Setup(r => r.GetStatusAsync(entity.VideoId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(StatusProcessamento.CancelamentoSolicitado);
+        SetupConditionalStatusUpdates(repo, entity);
 
         var outbox = new Mock<IOutboxRepository>();
         outbox.Setup(o => o.AddAsync(It.IsAny<OutboxMessage>(), It.IsAny<CancellationToken>()))
@@ -558,6 +556,7 @@ public sealed class ExecutarProcessamentoCommandHandlerTests
                     ? StatusProcessamento.ExtraindoFrames
                     : StatusProcessamento.CancelamentoSolicitado;
             });
+        SetupConditionalStatusUpdates(repo, entity);
 
         var outbox = new Mock<IOutboxRepository>();
         outbox.Setup(o => o.AddAsync(It.IsAny<OutboxMessage>(), It.IsAny<CancellationToken>()))
@@ -629,6 +628,7 @@ public sealed class ExecutarProcessamentoCommandHandlerTests
                     ? StatusProcessamento.ExtraindoFrames
                     : StatusProcessamento.CancelamentoSolicitado;
             });
+        SetupConditionalStatusUpdates(repo, entity);
 
         var outbox = new Mock<IOutboxRepository>();
         outbox.Setup(o => o.AddAsync(It.IsAny<OutboxMessage>(), It.IsAny<CancellationToken>()))
@@ -949,6 +949,19 @@ public sealed class ExecutarProcessamentoCommandHandlerTests
             Mock.Of<IProcessamentoEventFactory>());
 
         await handler.Handle(new ExecutarProcessamentoCommand(Guid.NewGuid()), CancellationToken.None);
+
+        downloader.Verify(
+            d => d.DownloadToFileAsync(
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<CancellationToken>()),
+            Times.Never);
+        repo.Verify(
+            r => r.TryMarcarSucessoSeCriandoZipAsync(
+                It.IsAny<Guid>(),
+                It.IsAny<DateTimeOffset>(),
+                It.IsAny<CancellationToken>()),
+            Times.Never);
     }
 
     private static void SetupLeaseRenewal(Mock<IProcessamentoRepository> repo, bool renovado)
@@ -968,11 +981,32 @@ public sealed class ExecutarProcessamentoCommandHandlerTests
     {
         repo.Setup(r => r.GetStatusAsync(entity.VideoId, It.IsAny<CancellationToken>()))
             .Returns((Guid _, CancellationToken _) => Task.FromResult<StatusProcessamento?>(entity.Status));
+        SetupConditionalStatusUpdates(repo, entity);
+    }
+
+    private static void SetupConditionalStatusUpdates(Mock<IProcessamentoRepository> repo, Processamento entity)
+    {
+        repo.Setup(r => r.TryMarcarCriandoZipSeExtraindoFramesAsync(
+                entity.VideoId,
+                It.IsAny<DateTimeOffset>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => entity.Status is StatusProcessamento.ExtraindoFrames);
         repo.Setup(r => r.TryMarcarSucessoSeCriandoZipAsync(
                 entity.VideoId,
                 It.IsAny<DateTimeOffset>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(() => entity.Status is StatusProcessamento.CriandoZip);
+        repo.Setup(r => r.TryMarcarCanceladoSeNaoTerminalAsync(
+                entity.VideoId,
+                It.IsAny<DateTimeOffset>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => !entity.EstaTerminal());
+        repo.Setup(r => r.TryMarcarFalhaSeNaoTerminalAsync(
+                entity.VideoId,
+                It.IsAny<string>(),
+                It.IsAny<DateTimeOffset>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => !entity.EstaTerminal());
     }
 
     private static ExecutarProcessamentoCommandHandler CreateHandler(

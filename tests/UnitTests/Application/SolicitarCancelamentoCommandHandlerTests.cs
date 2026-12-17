@@ -22,6 +22,11 @@ public sealed class SolicitarCancelamentoCommandHandlerTests
         var repo = new Mock<IProcessamentoRepository>();
         repo.Setup(r => r.GetByVideoIdAsync(entity.VideoId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(entity);
+        repo.Setup(r => r.TrySolicitarCancelamentoSeAtivoAsync(
+                entity.VideoId,
+                It.IsAny<DateTimeOffset>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
 
         var outbox = new Mock<IOutboxRepository>();
         outbox.Setup(o => o.AddAsync(It.IsAny<OutboxMessage>(), It.IsAny<CancellationToken>()))
@@ -50,6 +55,34 @@ public sealed class SolicitarCancelamentoCommandHandlerTests
         Assert.Equal(StatusProcessamento.CancelamentoSolicitado, entity.Status);
         Assert.NotNull(captured);
         uow.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_JaEmSucesso_LancaConflict()
+    {
+        var agora = DateTimeOffset.UtcNow;
+        var userId = Guid.NewGuid();
+        var entity = Processamento.Criar(Guid.NewGuid(), userId, 30, "https://signed.read", agora, 60, 1_048_576);
+        entity.TentarClaimLease("worker-a", agora, agora.AddMinutes(5));
+        entity.ConfirmarFrameFonte(0, agora);
+        entity.MarcarCriandoZip(agora);
+        entity.MarcarSucesso(agora);
+
+        var repo = new Mock<IProcessamentoRepository>();
+        repo.Setup(r => r.GetByVideoIdAsync(entity.VideoId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(entity);
+
+        var handler = new SolicitarCancelamentoCommandHandler(
+            repo.Object,
+            Mock.Of<IOutboxRepository>(),
+            Mock.Of<IProcessamentoEventFactory>(),
+            Mock.Of<IUnitOfWork>(),
+            NullLogger<SolicitarCancelamentoCommandHandler>.Instance);
+
+        await Assert.ThrowsAsync<BusinessRuleException>(() =>
+            handler.Handle(
+                new SolicitarCancelamentoCommand { VideoId = entity.VideoId, UserId = userId },
+                CancellationToken.None));
     }
 
     [Fact]
