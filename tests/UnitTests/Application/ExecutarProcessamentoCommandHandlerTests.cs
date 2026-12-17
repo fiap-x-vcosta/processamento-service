@@ -173,11 +173,11 @@ public sealed class ExecutarProcessamentoCommandHandlerTests
     }
 
     [Theory]
-    [InlineData(2)]
     [InlineData(3)]
     [InlineData(4)]
     [InlineData(5)]
     [InlineData(6)]
+    [InlineData(7)]
     public async Task Handle_CancelamentoNoMeioDoStream_PublicaCanceladoEEncerraExtrator(int chamadaDoCancelamento)
     {
         var agora = DateTimeOffset.UtcNow;
