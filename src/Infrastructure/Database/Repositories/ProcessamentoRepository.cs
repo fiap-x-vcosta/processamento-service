@@ -97,4 +97,33 @@ public sealed class ProcessamentoRepository(AppDbContext db) : IProcessamentoRep
                 cancellationToken);
         return atualizados > 0;
     }
+
+    public async Task<bool> TryMarcarSucessoSeCriandoZipAsync(
+        Guid videoId,
+        DateTimeOffset agora,
+        CancellationToken cancellationToken = default)
+    {
+        var atualizados = await db.Processamentos
+            .Where(p => p.VideoId == videoId && p.Status == StatusProcessamento.CriandoZip)
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(p => p.Status, StatusProcessamento.Sucesso)
+                    .SetProperty(p => p.MotivoFalha, (string?)null)
+                    .SetProperty(p => p.SignedReadUrl, (string?)null)
+                    .SetProperty(p => p.DonoDoLease, (string?)null)
+                    .SetProperty(p => p.ValidoAte, (DateTimeOffset?)null)
+                    .SetProperty(p => p.AtualizadoEm, agora),
+                cancellationToken);
+
+        if (atualizados > 0)
+        {
+            var tracked = db.Processamentos.Local.FirstOrDefault(p => p.VideoId == videoId);
+            if (tracked is not null)
+            {
+                db.Entry(tracked).State = EntityState.Detached;
+            }
+        }
+
+        return atualizados > 0;
+    }
 }

@@ -250,6 +250,11 @@ public sealed class ExecutarProcessamentoCommandHandlerTests
             .ReturnsAsync(() => ++chamadas >= cancelarNaChamada
                 ? StatusProcessamento.CancelamentoSolicitado
                 : entity.Status);
+        repo.Setup(r => r.TryMarcarSucessoSeCriandoZipAsync(
+                entity.VideoId,
+                It.IsAny<DateTimeOffset>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => entity.Status is StatusProcessamento.CriandoZip);
 
         var outbox = new Mock<IOutboxRepository>();
         outbox.Setup(o => o.AddAsync(It.IsAny<OutboxMessage>(), It.IsAny<CancellationToken>()))
@@ -309,6 +314,94 @@ public sealed class ExecutarProcessamentoCommandHandlerTests
             extractor,
             factory.Object);
         return (handler, extractor);
+    }
+
+    [Fact]
+    public async Task Handle_CancelamentoDuranteConclusao_NaoPublicaSucesso()
+    {
+        var agora = DateTimeOffset.UtcNow;
+        var entity = Processamento.Criar(
+            Guid.NewGuid(), Guid.NewGuid(), 30, "https://signed.read", agora, 60, 1_048_576);
+        entity.TentarClaimLease("worker-a", agora, agora.AddMinutes(5));
+
+        var repo = new Mock<IProcessamentoRepository>();
+        SetupLeaseRenewal(repo, true);
+        repo.Setup(r => r.GetByVideoIdAsync(entity.VideoId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(entity);
+        repo.Setup(r => r.GetStatusAsync(entity.VideoId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => entity.Status is StatusProcessamento.CriandoZip
+                ? StatusProcessamento.CancelamentoSolicitado
+                : entity.Status);
+        repo.Setup(r => r.TryMarcarSucessoSeCriandoZipAsync(
+                entity.VideoId,
+                It.IsAny<DateTimeOffset>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+
+        OutboxMessage? cancelado = null;
+        var outbox = new Mock<IOutboxRepository>();
+        outbox.Setup(o => o.AddAsync(It.IsAny<OutboxMessage>(), It.IsAny<CancellationToken>()))
+            .Callback<OutboxMessage, CancellationToken>((m, _) =>
+            {
+                if (m.Payload.Contains("cancelado", StringComparison.Ordinal))
+                {
+                    cancelado = m;
+                }
+            })
+            .Returns(Task.CompletedTask);
+
+        var factory = new Mock<IProcessamentoEventFactory>();
+        factory.Setup(f => f.Iniciado(It.IsAny<Processamento>(), It.IsAny<DateTimeOffset>()))
+            .Returns((Processamento _, DateTimeOffset at) =>
+                OutboxMessage.Create(Guid.NewGuid(), "processamento-video-atualizado", 1, at, "{\"status\":\"iniciado\"}"));
+        factory.Setup(f => f.CriandoZip(It.IsAny<Processamento>(), It.IsAny<DateTimeOffset>()))
+            .Returns((Processamento _, DateTimeOffset at) =>
+                OutboxMessage.Create(Guid.NewGuid(), "processamento-video-atualizado", 1, at, "{\"status\":\"criandoZip\"}"));
+        factory.Setup(f => f.Cancelado(It.IsAny<Processamento>(), It.IsAny<DateTimeOffset>()))
+            .Returns((Processamento _, DateTimeOffset at) =>
+                OutboxMessage.Create(Guid.NewGuid(), "processamento-video-atualizado", 1, at, "{\"status\":\"cancelado\"}"));
+
+        var storage = new Mock<IObjectStorage>();
+        storage.Setup(s => s.ExistsAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+        storage.Setup(s => s.UploadAsync(
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<Stream>(),
+                It.IsAny<string>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+        storage.Setup(s => s.OpenReadAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => new MemoryStream([0xFF, 0xD8, 0xFF, 0xD9]));
+        storage.Setup(s => s.DeleteAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+
+        var downloader = new Mock<IOriginalDownloader>();
+        downloader.Setup(d => d.DownloadToFileAsync(
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+
+        var uow = new Mock<IUnitOfWork>();
+        uow.Setup(u => u.SaveChangesAsync(It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+
+        var handler = CreateHandler(
+            repo.Object,
+            outbox.Object,
+            uow.Object,
+            storage.Object,
+            downloader.Object,
+            new FakeFrameExtractor(entity.TotalFrames),
+            factory.Object);
+
+        await handler.Handle(new ExecutarProcessamentoCommand(entity.VideoId), CancellationToken.None);
+
+        Assert.Equal(StatusProcessamento.Cancelado, entity.Status);
+        Assert.NotNull(cancelado);
+        factory.Verify(
+            f => f.Sucesso(It.IsAny<Processamento>(), It.IsAny<DateTimeOffset>()),
+            Times.Never);
     }
 
     [Fact]
@@ -871,9 +964,16 @@ public sealed class ExecutarProcessamentoCommandHandlerTests
             .ReturnsAsync("worker-a");
     }
 
-    private static void SetupStatusFromEntity(Mock<IProcessamentoRepository> repo, Processamento entity) =>
+    private static void SetupStatusFromEntity(Mock<IProcessamentoRepository> repo, Processamento entity)
+    {
         repo.Setup(r => r.GetStatusAsync(entity.VideoId, It.IsAny<CancellationToken>()))
             .Returns((Guid _, CancellationToken _) => Task.FromResult<StatusProcessamento?>(entity.Status));
+        repo.Setup(r => r.TryMarcarSucessoSeCriandoZipAsync(
+                entity.VideoId,
+                It.IsAny<DateTimeOffset>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => entity.Status is StatusProcessamento.CriandoZip);
+    }
 
     private static ExecutarProcessamentoCommandHandler CreateHandler(
         IProcessamentoRepository repo,

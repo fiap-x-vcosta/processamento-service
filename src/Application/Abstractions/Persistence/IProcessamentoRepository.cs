@@ -25,4 +25,9 @@ public interface IProcessamentoRepository
         DateTimeOffset agora,
         DateTimeOffset validoAte,
         CancellationToken cancellationToken = default);
+
+    Task<bool> TryMarcarSucessoSeCriandoZipAsync(
+        Guid videoId,
+        DateTimeOffset agora,
+        CancellationToken cancellationToken = default);
 }

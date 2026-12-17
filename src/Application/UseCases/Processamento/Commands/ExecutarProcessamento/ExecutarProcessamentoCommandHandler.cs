@@ -306,6 +306,16 @@ public sealed class ExecutarProcessamentoCommandHandler(
         }
 
         var agora = DateTimeOffset.UtcNow;
+        if (!await processamentos.TryMarcarSucessoSeCriandoZipAsync(entity.VideoId, agora, cancellationToken))
+        {
+            if (await TryAbortIfCancelRequestedAsync(entity, cancellationToken))
+            {
+                return;
+            }
+
+            return;
+        }
+
         entity.MarcarSucesso(agora);
         entity.LimparSignedReadUrl(agora);
         await outbox.AddAsync(eventFactory.Sucesso(entity, agora), cancellationToken);
