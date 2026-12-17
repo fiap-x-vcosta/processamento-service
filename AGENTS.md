@@ -22,7 +22,7 @@ Bounded context de processamento do sistema FIAP X (`processamento-api` + `proce
 | `tests/UnitTests` | Unitários (gate Coverlet 80% line/branch) |
 | `tests/IntegrationTests` | HTTP + Testcontainers |
 | `docs/modelo-de-dados.md` | ER + chaves de object storage |
-| `docs/adrs/` | ADRs de implementação (ex. KEDA / fila Postgres) |
+| `docs/adrs/` | ADRs de implementação (001 checkpoint; 002 KEDA) |
 | `terraform/` | Cloud SQL + bucket frio + Pub/Sub sub/DLQ + SM |
 | `k8s/` | API + worker (mesma imagem), ClusterIP, WI, HPA da API + ScaledObject do worker; sem HTTPRoute público |
 | `Dockerfile` | BuildKit + secret `nuget_token` + ffmpeg |
