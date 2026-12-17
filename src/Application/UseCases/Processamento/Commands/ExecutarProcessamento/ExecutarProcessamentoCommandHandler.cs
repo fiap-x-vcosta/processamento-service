@@ -54,6 +54,11 @@ public sealed class ExecutarProcessamentoCommandHandler(
         {
             await downloader.DownloadToFileAsync(entity.SignedReadUrl, sourcePath, cancellationToken);
 
+            if (await TryAbortIfCancelRequestedAsync(entity, cancellationToken))
+            {
+                return;
+            }
+
             DateTimeOffset? inicioExtracao = null;
             if (!entity.ExtracaoCompleta)
             {
@@ -264,7 +269,8 @@ public sealed class ExecutarProcessamentoCommandHandler(
                     break;
                 }
 
-                if (!await TryRenovarLeaseAsync(entity, cancellationToken))
+                if (await TryAbortIfCancelRequestedAsync(entity, cancellationToken)
+                    || !await TryRenovarLeaseAsync(entity, cancellationToken))
                 {
                     return;
                 }
@@ -277,7 +283,8 @@ public sealed class ExecutarProcessamentoCommandHandler(
             }
         }
 
-        if (!await TryRenovarLeaseAsync(entity, cancellationToken))
+        if (await TryAbortIfCancelRequestedAsync(entity, cancellationToken)
+            || !await TryRenovarLeaseAsync(entity, cancellationToken))
         {
             return;
         }
@@ -292,7 +299,8 @@ public sealed class ExecutarProcessamentoCommandHandler(
                 cancellationToken);
         }
 
-        if (!await TryRenovarLeaseAsync(entity, cancellationToken))
+        if (await TryAbortIfCancelRequestedAsync(entity, cancellationToken)
+            || !await TryRenovarLeaseAsync(entity, cancellationToken))
         {
             return;
         }
