@@ -6,11 +6,11 @@ Canon de produto: [`docs`](https://github.com/fiap-x-vcosta/docs).
 
 ## Escopo
 
-- Split api/worker ([ADR 001](docs/adrs/001-checkpoint-retomada.md))
-- Progresso canônico no Postgres ([ADR 002](https://github.com/fiap-x-vcosta/docs/blob/main/adrs/002-progresso-cache-bff.md) no `docs`)
-- Bucket próprio frio `fiap-x-processamento-frames` (frames + zip) — [ADR 001 storage](https://github.com/fiap-x-vcosta/docs/blob/main/adrs/001-storage-multi-tier.md)
-- Outbox/inbox ([ADR 003](https://github.com/fiap-x-vcosta/docs/blob/main/adrs/003-outbox-inbox.md) no `docs`)
-- Escala do worker com KEDA pela fila Postgres ([ADR 002](docs/adrs/002-keda-scale-fila-postgres.md))
+- Split api/worker ([ADR 004](https://github.com/fiap-x-vcosta/docs/blob/main/adrs/004-processamento-checkpoint-retomada.md))
+- Progresso canônico no Postgres ([ADR 002](https://github.com/fiap-x-vcosta/docs/blob/main/adrs/002-progresso-cache-bff.md))
+- Bucket próprio frio `fiap-x-processamento-frames` (frames + zip) — [ADR 001](https://github.com/fiap-x-vcosta/docs/blob/main/adrs/001-storage-multi-tier.md)
+- Outbox/inbox ([ADR 003](https://github.com/fiap-x-vcosta/docs/blob/main/adrs/003-outbox-inbox.md))
+- Escala do worker com KEDA pela fila Postgres ([ADR 007](https://github.com/fiap-x-vcosta/docs/blob/main/adrs/007-keda-processamento-worker.md))
 - Amostragem RF22: `FramesPorAmostra = 30` (`0`, `30`, `60`, …); `TotalFrames` vem do upload (sem ffprobe neste serviço)
 - Checkpoint: `Checkpoint__EveryNFrames` (default `10` amostras entre commits)
 - API: handoff `upload-video-atualizado` (`persistencia`/`sucesso`) → `Enfileirado`
@@ -28,7 +28,6 @@ Canon de produto: [`docs`](https://github.com/fiap-x-vcosta/docs).
 | `src/Infrastructure` | EF, GCS, FFmpeg, consumers, outbox relay, worker lease |
 | `src/Api` | Controllers `SystemApi/` (progresso, zip, cancelamento) + health |
 | `docs/modelo-de-dados.md` | ER do serviço |
-| `docs/adrs/` | ADRs de implementação do serviço |
 | `docs/requestly/` | Collection SystemApi local (sem environments) |
 | `docker-compose.yml` | Postgres + fake-gcs + Pub/Sub + api/worker |
 | `tests/UnitTests` | Gate Coverlet ≥ 80% line/branch |

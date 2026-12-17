@@ -1,6 +1,6 @@
 # Modelo de dados — `processamento-service`
 
-Persistência: PostgreSQL (Cloud SQL na GCP; Postgres local nos testes). Object storage: bucket frio `fiap-x-processamento-frames` (frames temporários + zip). Outbox/inbox conforme [ADR 003](https://github.com/fiap-x-vcosta/docs/blob/main/adrs/003-outbox-inbox.md). Checkpoint/lease conforme [ADR 001](adrs/001-checkpoint-retomada.md). Progresso canônico neste Postgres ([ADR 002](https://github.com/fiap-x-vcosta/docs/blob/main/adrs/002-progresso-cache-bff.md)).
+Persistência: PostgreSQL (Cloud SQL na GCP; Postgres local nos testes). Object storage: bucket frio `fiap-x-processamento-frames` (frames temporários + zip). Outbox/inbox conforme [ADR 003](https://github.com/fiap-x-vcosta/docs/blob/main/adrs/003-outbox-inbox.md). Checkpoint/lease conforme [ADR 004](https://github.com/fiap-x-vcosta/docs/blob/main/adrs/004-processamento-checkpoint-retomada.md). Progresso canônico neste Postgres ([ADR 002](https://github.com/fiap-x-vcosta/docs/blob/main/adrs/002-progresso-cache-bff.md)).
 
 Thumbs de catálogo **não** moram aqui — só em `upload` ([ADR 001](https://github.com/fiap-x-vcosta/docs/blob/main/adrs/001-storage-multi-tier.md)).
 

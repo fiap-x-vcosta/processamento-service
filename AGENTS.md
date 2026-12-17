@@ -8,7 +8,7 @@ Bounded context de processamento do sistema FIAP X (`processamento-api` + `proce
 2. **Git:** nunca commit/push direto em `main` — branch → PR → merge humano (ver [`.cursor/rules/git-workflow.mdc`](.cursor/rules/git-workflow.mdc)).
 3. Naming: proibida a string que combina o produto com “videos” em camel/kebab/snake. Preferir `fiap-x`, `processamento`, `midia`, `frames`.
 4. README autocontido na org — sem links para material fora do Git da org.
-5. Canon de produto: [`fiap-x-vcosta/docs`](https://github.com/fiap-x-vcosta/docs).
+5. Canon de produto: [`fiap-x-vcosta/docs`](https://github.com/fiap-x-vcosta/docs). **ADRs só no `docs`** — não criar `docs/adrs/` neste repo.
 6. Thumbs de catálogo **não** neste serviço — só frames temporários + zip no frio próprio.
 
 ## Layout
@@ -22,7 +22,6 @@ Bounded context de processamento do sistema FIAP X (`processamento-api` + `proce
 | `tests/UnitTests` | Unitários (gate Coverlet 80% line/branch) |
 | `tests/IntegrationTests` | HTTP + Testcontainers |
 | `docs/modelo-de-dados.md` | ER + chaves de object storage |
-| `docs/adrs/` | ADRs de implementação (001 checkpoint; 002 KEDA) |
 | `terraform/` | Cloud SQL + bucket frio + Pub/Sub sub/DLQ + SM |
 | `k8s/` | API + worker (mesma imagem), ClusterIP, WI, HPA da API + ScaledObject do worker; sem HTTPRoute público |
 | `Dockerfile` | BuildKit + secret `nuget_token` + ffmpeg |
