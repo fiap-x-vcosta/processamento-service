@@ -23,7 +23,7 @@ Bounded context de processamento do sistema FIAP X (`processamento-api` + `proce
 | `tests/IntegrationTests` | HTTP + Testcontainers |
 | `docs/modelo-de-dados.md` | ER + chaves de object storage |
 | `terraform/` | Cloud SQL + bucket frio + Pub/Sub sub/DLQ + SM |
-| `k8s/` | API + worker (mesma imagem), ClusterIP, WI, HPA da API + ScaledObject do worker; sem HTTPRoute público |
+| `k8s/` | API + worker-inbox + worker (mesma imagem), ClusterIP, WI, HPA da API + ScaledObject do worker; sem HTTPRoute público |
 | `Dockerfile` | BuildKit + secret `nuget_token` + ffmpeg |
 | `.github/workflows/` | `ci-dotnet` + `ci-terraform`; `build-push`; `deploy` / `tf-*` manuais |
 | `nuget.config` | `building-blocks` → GitHub Packages (`%NUGET_AUTH_TOKEN%`) |
