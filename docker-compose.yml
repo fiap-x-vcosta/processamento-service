@@ -108,6 +108,7 @@ services:
       PubSub__ProjectId: ${PUBSUB_PROJECT_ID:-local}
       PUBSUB_EMULATOR_HOST: pubsub:8085
       Hosting__RunWorkers: "false"
+      Hosting__RunHandoffConsumer: "false"
       Hosting__MigrateOnStartup: "true"
       Checkpoint__EveryNFrames: "10"
       Worker__MaxAttempts: "5"
@@ -134,6 +135,29 @@ services:
       pubsub-init:
         condition: service_completed_successfully
 
+  worker-inbox:
+    profiles:
+      - app
+    build:
+      context: .
+      secrets:
+        - nuget_token
+    environment:
+      <<: *app-env
+      Hosting__RunWorkers: "false"
+      Hosting__RunHandoffConsumer: "true"
+      Hosting__MigrateOnStartup: "false"
+      DD_SERVICE: processamento-worker-inbox
+    depends_on:
+      db:
+        condition: service_healthy
+      gcs-init:
+        condition: service_completed_successfully
+      pubsub-init:
+        condition: service_completed_successfully
+      api:
+        condition: service_healthy
+
   worker:
     profiles:
       - app
@@ -144,6 +168,7 @@ services:
     environment:
       <<: *app-env
       Hosting__RunWorkers: "true"
+      Hosting__RunHandoffConsumer: "false"
       Hosting__MigrateOnStartup: "false"
       DD_SERVICE: processamento-worker
     depends_on:
@@ -155,6 +180,8 @@ services:
         condition: service_completed_successfully
       api:
         condition: service_healthy
+      worker-inbox:
+        condition: service_started
 
 secrets:
   nuget_token:

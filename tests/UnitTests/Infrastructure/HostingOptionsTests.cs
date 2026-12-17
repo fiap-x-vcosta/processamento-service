@@ -10,6 +10,7 @@ public sealed class HostingOptionsTests
         var options = new HostingOptions();
 
         Assert.True(options.RunWorkers);
+        Assert.False(options.RunHandoffConsumer);
         Assert.True(options.MigrateOnStartup);
         Assert.Equal("processamento-upload-video-atualizado", options.UploadVideoSubscriptionId);
         Assert.Equal("processamento-cancelamento-solicitado", options.CancelamentoSubscriptionId);

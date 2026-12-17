@@ -8,8 +8,17 @@ locals {
     "Maximum Pool Size=4",
   ])
 
+  keda_postgres_connection = format(
+    "postgresql://%s:%s@%s:5432/%s?sslmode=require",
+    urlencode(local.db_user),
+    urlencode(random_password.app.result),
+    google_sql_database_instance.main.private_ip_address,
+    urlencode(local.db_name),
+  )
+
   app_config = jsonencode({
     ConnectionStrings__DefaultConnection = local.connection_string
+    Keda__PostgresConnectionString       = local.keda_postgres_connection
   })
 }
 

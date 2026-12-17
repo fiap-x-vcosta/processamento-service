@@ -1,6 +1,6 @@
 # Guia para agentes — `processamento-service` (FIAP X)
 
-Bounded context de processamento do sistema FIAP X (`processamento-api` + `processamento-worker`). Org [`fiap-x-vcosta`](https://github.com/fiap-x-vcosta).
+Bounded context de processamento do sistema FIAP X (`processamento-api` + `processamento-worker-inbox` + `processamento-worker`). Org [`fiap-x-vcosta`](https://github.com/fiap-x-vcosta).
 
 ## Antes de mudar código
 
