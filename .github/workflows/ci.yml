@@ -2,6 +2,8 @@ name: CI
 
 on:
   pull_request:
+  push:
+    branches: [main]
 
 permissions:
   contents: read
@@ -22,6 +24,7 @@ jobs:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
   terraform:
+    if: github.event_name == 'pull_request'
     uses: fiap-x-vcosta/actions/.github/workflows/ci-terraform.yml@main
     with:
       run_plan: true
